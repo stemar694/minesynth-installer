@@ -11,6 +11,8 @@ typedef struct {
 } Impact;
 typedef struct {
     Impact impact;
+    Sequence seq;
+    uint8_t tools[MAX_WORKERS];
     int pos, age, direction, life, manual_age;
     KeyVoice voices[KEY_VOICES];
     unsigned next_voice;
@@ -21,7 +23,7 @@ typedef struct {
 void set_life(Engine *e,int life);
 float key_step(int key);
 int advance_pick(Engine *e,int speed);
-void pick(Engine *e,int key,int velocity,int preset,int speed);
+void pick(Engine *e,int key,int velocity,int preset,int speed,int workers);
 Scene engine_scene(int pos,int life,int manual_age);
 /* Speed in twentieths, pitch in percent. Zero-initialize before playback. */
 int16_t next_sample(Engine *e, int speed, int pitch, int workers, int preset);

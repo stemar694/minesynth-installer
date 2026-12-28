@@ -1,6 +1,7 @@
 #include "mine.h"
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 /* RGB565. All coordinates are in virtual pixels. */
 enum { INK=0x1085, FAR=0x1928, WALL=0x21cb, EDGE=0x32ad,
@@ -54,16 +55,10 @@ static void cave(Canvas p)
         box(p,i*53%240,187+i*17%28,3+i%9,3,i%4 ? FAR : WALL);
 }
 
-static const Pixel palette[STONES][4]={
-    {ICE,TEAL,EDGE,BLUE}, {0xce9f,0x848f,0x4a2d,0x3149},
-    {0xff9f,0xd4df,0x896f,0x6010}, {0xffff,0x86ff,0x347e,0x1256},
-    {SUN,0xfbc5,0xc165,0x7805}
-};
-
 static void stone(Canvas p,Scene s)
 {
     int r=s.radius, x=s.workers==1 ? 132 : 120, y=s.workers==1 ? 182-r : 126;
-    const Pixel *c=palette[s.preset];
+    const Pixel *c=rock[s.preset].color;
     if (r && s.hits && s.phase<.18f) {
         float kick=1.f-s.phase/.18f;
         x+=(int)(4.f*kick*cosf(s.phase*87.f))*(s.hits%2?1:-1);
@@ -128,6 +123,33 @@ static Canvas shaft(Canvas p,Scene s,int i,int x,int floor,int w,int depth)
     return p;
 }
 
+/* (a,b) is perpendicular to the handle. */
+static void tool_head(Canvas p,int tool,int hx,int hy,int u,int v,int a,int b,int w)
+{
+    switch (tool) {
+    case HAMMER:
+        line(p,u-a,v-b,u+a,v+b,3*w,BOOT);
+        line(p,u-a,v-b-w,u+a,v+b-w,2*w,GOLD);
+        line(p,u-a,v-b,u-a/2,v-b/2,2*w,SUN);
+        break;
+    case AXE:
+        line(p,u+a/2,v+b/2,u-a,v-b,2*w,RUST);
+        line(p,u-a+b/2,v-b-a/2,u-a-b/2,v-b+a/2,2*w,0xfacd);
+        line(p,u-a+b/2,v-b-a/2,u-3*a/2,v-3*b/2,w,0xffff);
+        line(p,u-3*a/2,v-3*b/2,u-a-b/2,v-b+a/2,w,0xffff);
+        break;
+    case SWORD:
+        line(p,hx,hy,u,v,2*w,TEAL);
+        line(p,hx,hy,u,v,w,0xffff);
+        line(p,hx-a,hy-b,hx+a,hy+b,w,GOLD);
+        break;
+    default:
+        line(p,u-a,v-b,u+a,v+b,2*w,EDGE);
+        line(p,u-a,v-b-1,u+a,v+b-1,w,ICE);
+        line(p,u+a,v+b,u+a-b/2,v+b+a/2,w,ICE);
+    }
+}
+
 static void miner(Canvas p, Scene s)
 {
     p=shaft(p,s,0,55,181,31,122);
@@ -178,9 +200,7 @@ static void miner(Canvas p, Scene s)
     int a=(int)(-dy*scale), b=(int)(dx*scale);
     line(p,hx-dx/3,hy-dy/3,u,v,5,BOOT);
     line(p,hx-dx/3,hy-dy/3,u,v,2,SKIN);
-    line(p,u-a,v-b,u+a,v+b,6,EDGE);
-    line(p,u-a,v-b-2,u+a,v+b-2,3,ICE);
-    line(p,u+a,v+b,u+a-b/2,v+b+a/2,3,ICE);
+    tool_head(p,s.gear.tool[0],hx,hy,u,v,a,b,4);
     line(p,x,y,x+13,hy+8,10,RUST);
     line(p,x+13,hy+8,hx,hy,10,RUST);
     box(p,hx-5,hy-5,10,10,GOLD);
@@ -233,22 +253,23 @@ static void crew(Canvas base,Scene s)
         line(p,x+side*4,y+4,hx,hy,6,RUST);
         line(p,hx,hy,u,v,3,SKIN);
         int a=(int)(7*(1.f-contact)), b=(int)(7*contact);
-        line(p,u-a,v-b,u+a,v+b,4,ICE);
+        tool_head(p,s.gear.tool[i],hx,hy,u,v,a,side*b,3);
         box(p,hx-2,hy-2,5,5,cap);
     }
 }
 
 /* Three-by-five status type, rows packed from top to bottom. */
-static void label(Canvas p,int x,const char *name,Pixel color)
+static void label(Canvas p,int x,int y,const char *name,Pixel color)
 {
     static const unsigned short glyph[26]={
-        025755,065656,034443,0,074647,0,0,0,072227,0,0,044447,057755,
-        0,0,0,075573,065655,034216,072222,055557,0,055775,0,055222,071247
+        025755,065656,034443,065556,074647,074644,034553,055755,072227,
+        011152,055655,044447,057755,065555,025552,075744,075573,065655,
+        074717,072222,055557,055552,055775,055255,055222,071247
     };
     for (;*name;name++,x+=8) {
-        unsigned bits=glyph[*name-'A'];
+        unsigned bits=*name==' ' ? 0 : glyph[*name-'A'];
         for (int i=0;i<15;i++) if (bits&(1u<<(14-i)))
-            box(p,x+2*(i%3),196+2*(i/3),2,2,color);
+            box(p,x+2*(i%3),y+2*(i/3),2,2,color);
     }
 }
 
@@ -261,6 +282,68 @@ static void digit(Canvas p,int n,int x,int y)
         box(p,x+2*(i%3),y+2*(i/3),2,2,SUN);
 }
 
+static void equipment(Canvas p,Scene s)
+{
+    int worker=s.gear.selected, tool=s.gear.tool[worker];
+    box(p,7,30,226,155,EDGE);
+    box(p,9,32,222,151,INK);
+    label(p,21,41,"WORKER",ICE);
+    digit(p,worker+1,77,41);
+    label(p,160,41,"GEAR",GOLD);
+    for (int i=0;i<MAX_WORKERS;i++) {
+        int x=20+i*25;
+        box(p,x,58,22,18,i==worker ? RUST : WALL);
+        if (i<s.workers) digit(p,i+1,x+8,62);
+        else box(p,x+8,66,6,2,EDGE);
+    }
+    for (int i=0;i<TOOLS;i++) {
+        int x=19+i*51;
+        box(p,x,85,48,44,tool==i ? GOLD : EDGE);
+        box(p,x+2,87,44,40,tool==i ? BLUE : FAR);
+        line(p,x+11,119,x+32,97,5,BOOT);
+        line(p,x+11,119,x+32,97,2,SKIN);
+        tool_head(p,i,x+17,113,x+32,97,7,7,3);
+    }
+    label(p,120-4*(int)strlen(tool_names[tool]),137,tool_names[tool],SUN);
+    if (s.gear.open==2) label(p,25,162,"ARROWS CHANGE  TAB EXIT",ICE);
+    else label(p,18,162,"SELECT  PRESETS  EDIT OUT",ICE);
+}
+
+static void sequencer(Canvas p,Panel u)
+{
+    static const char *const names[]={"","SEQ","FX GRIT","ENV DECAY","LFO DEPTH"};
+    Pattern *pat=&u.patch.pattern;
+    box(p,7,30,226,155,EDGE);
+    box(p,9,32,222,151,INK);
+    label(p,16,41,names[u.page],ICE);
+    label(p,110,41,"SLOT",GOLD);
+    digit(p,u.slot+1,148,41);
+    label(p,183,41,u.patch.enabled ? "PLAY" : "STOP",u.patch.enabled ? TEAL : SUN);
+    if (u.page==SEQ) {
+        for (int i=0;i<STEPS;i++) {
+            int x=17+i*26, n=pat->stone[i];
+            box(p,x,64,23,35,u.cursor==i ? GOLD : WALL);
+            box(p,x+2,66,19,31,FAR);
+            if (i>=pat->length) continue;
+            box(p,x+4,69,15,10,rock[n].color[1]);
+            digit(p,(n+1)/10,x+4,83);
+            digit(p,(n+1)%10,x+13,83);
+            if (u.patch.enabled && u.playing==i) box(p,x,101,23,3,TEAL);
+        }
+        label(p,18,113,rock[pat->stone[u.cursor]].name,ICE);
+        label(p,142,113,"LENGTH",ICE);
+        digit(p,pat->length,200,113);
+        label(p,17,136,u.desktop ? "ARROWS STEP AND STONE" : "SELECT STEP   LAST KNOB",SUN);
+        label(p,17,151,u.desktop ? "BRACKETS SLOT  MINUS PLUS" : "PRESETS SLOT  ALGO LENGTH",ICE);
+    } else {
+        int value=u.page==FX ? pat->grit : u.page==ENV ? pat->decay : pat->depth;
+        for (int i=0;i<8;i++) box(p,23+25*i,81,20,21,i<value ? TEAL : WALL);
+        digit(p,value,117,112);
+        label(p,28,138,u.desktop ? "UP DOWN CHANGE VALUE" : "SELECT TO CHANGE VALUE",SUN);
+    }
+    label(p,17,168,u.desktop ? "PLAY P     SAVE ENTER" : "PLAY TOGGLE    SAVE BANK",TEAL);
+}
+
 void render(Pixel *pixels,Scene s,float speed)
 {
     Canvas p={pixels,0,SIDE};
@@ -269,10 +352,24 @@ void render(Pixel *pixels,Scene s,float speed)
     if (s.workers==1) miner(p,s);
     else crew(p,s);
     box(p,0,190,SIDE,21,INK);
-    label(p,40,stone_names[s.preset],palette[s.preset][1]);
+    if (s.gear.open) equipment(p,s);
+    if (s.panel.page) sequencer(p,s.panel);
+    if (s.panel.saved) {
+        box(p,70,99,100,27,INK);
+        label(p,80,108,s.panel.saved>0 ? "BANK SAVED" : "SAVE ERROR",SUN);
+    }
+    digit(p,(s.preset+1)/10,5,196);
+    digit(p,(s.preset+1)%10,13,196);
+    label(p,26,196,rock[s.preset].name,rock[s.preset].color[1]);
+    int shift=rock[s.preset].shift;
+    box(p,96,200,7,2,ICE);
+    if (shift>0) box(p,99,197,2,8,ICE);
+    if (!shift) box(p,96,200,7,2,INK);
+    digit(p,abs(shift)/10,106,196);
+    digit(p,abs(shift)%10,114,196);
     for (int i=0;i<MAX_WORKERS;i++)
-        box(p,111+i*10,197,7,8,i<s.workers ? GOLD : WALL);
-    digit(p,s.workers,194,196);
+        box(p,132+i*10,197,7,8,i<s.workers ? GOLD : WALL);
+    digit(p,s.workers,220,196);
     box(p,0,6,SIDE,19,INK);
     for (int i=0;i<s.life;i++) {
         int start=i*156/s.life;
@@ -283,6 +380,11 @@ void render(Pixel *pixels,Scene s,float speed)
     line(p,199,19,203,10,1,ICE);
     digit(p,s.life/10,207,10);
     digit(p,s.life%10,215,10);
+    if (s.panel.patch.enabled) {
+        digit(p,s.panel.slot+1,8,220);
+        digit(p,s.panel.playing+1,22,220);
+        box(p,17,227,2,2,TEAL);
+    }
     box(p,40,224,161,2,WALL);
     for (int i=-4;i<=4;i++) box(p,120+i*20,222,1,6,EDGE);
     box(p,118+(int)(speed*20.f),220,5,10,speed<0 ? TEAL : GOLD);

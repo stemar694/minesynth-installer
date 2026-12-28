@@ -1,6 +1,13 @@
 [
   {
     "product": "FM-1_998",
+    "version": "0.5",
+    "label": "Gear, 32 stones and sequences",
+    "file": "MineSynth-0.5.fwsc",
+    "sha256": "1a7a8976e343c10bf6fb3c56bfc6fb7f7989241bd1b7e2119a43e9cc11b7ae04"
+  },
+  {
+    "product": "FM-1_998",
     "version": "0.4",
     "label": "Experimental \u00b7 Flash progress and miners",
     "file": "MineSynth-0.4.fwsc",

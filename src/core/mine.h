@@ -1,15 +1,31 @@
 #ifndef MINE_H
 #define MINE_H
 #include <stdint.h>
-enum { SIDE = 240, HITS = 10, MAX_LIFE = 24, MAX_WORKERS = 8, STONES = 5 };
+enum { SIDE = 240, HITS = 10, MAX_LIFE = 24, MAX_WORKERS = 8, STONES = 32 };
 typedef struct {
     float time, speed;
 } Clock;
+#include "sequence.h"
+enum { PICKAXE, HAMMER, AXE, SWORD, TOOLS };
+typedef struct {
+    uint8_t open, selected, tool[MAX_WORKERS];
+} Gear;
+typedef struct {
+    const char *name;
+    int shift;
+    float base, ratio, decay, tail, noise, rebound, mode;
+    uint16_t color[4];
+} Material;
+extern const Material rock[STONES];
+extern const char *const tool_names[TOOLS];
+void equip(Gear *gear,int workers,int move,int change);
+int stone_key(int key,int preset);
 typedef struct {
     int hits, radius, workers, preset, life;
     float phase, debris;
+    Gear gear;
+    Panel panel;
 } Scene;
-extern const char *const stone_names[STONES];
 void set_speed(Clock *clock, float speed);
 void advance(Clock *clock, float seconds);
 int rock_radius(int hits,int life);

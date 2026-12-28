@@ -27,15 +27,16 @@ static void prepare_audio(void)
         table[i]=(int16_t)(32767.f*4.f*x*(1.f-(x<0 ? -x : x)));
     }
     /* Only the shared metal and chip response, no pitched key tails. */
-    pick(&seed,69,127,0,0);
+    pick(&seed,69,127,0,0,1);
     seed.voices[0].level=0.f;
     for (int i=0;i<TEXTURE;i++)
         texture[i]=next_sample(&seed,0,100,1,0);
 }
 
-static void trigger(int index,uint32_t step,int velocity,int stone,int hit)
+static void trigger(int index,uint32_t step,int velocity,int stone,int hit,int tool)
 {
     Osc *v=&osc[index];
+    velocity=(velocity*accent(&engine.seq)+63)/64;
     v->phase=0;
     v->step=step;
     v->amp=velocity*72*256;
@@ -43,6 +44,13 @@ static void trigger(int index,uint32_t step,int velocity,int stone,int hit)
     tex_at=0;
     tex_end=hit==engine.life ? TEXTURE : 4608;
     tex_gain=velocity*brightness[stone]/127;
+    /* Shape the attack and decay once per strike, outside the RAM loop. */
+    if (tool==HAMMER) { v->amp+=v->amp/3; v->loss+=39; tex_gain=tex_gain*7/10; }
+    if (tool==AXE) { v->loss+=16; tex_gain+=tex_gain/4; }
+    if (tool==SWORD) { v->loss=(v->loss+1)/2; tex_gain=tex_gain*9/20; }
+    const Pattern *pat=&engine.seq.patch.pattern;
+    tex_gain=tex_gain*pat->grit/4;
+    v->loss=(v->loss*(12-pat->decay)+7)/8;
 }
 
 static uint32_t rock_step(int hit,int stone,int tuning)

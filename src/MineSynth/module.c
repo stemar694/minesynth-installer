@@ -3,6 +3,19 @@
 
 static const hb_host_t *host;
 static Engine engine;
+static Gear gear;
+static Editor editor;
+static volatile Patch patches[2];
+static volatile unsigned active_patch, played;
+static uint32_t saved_at;
+static void publish_patch(void)
+{
+    unsigned next=active_patch^1u;
+    patches[next]=editor.panel.patch;
+    active_patch=next;
+}
+/* One byte per slot, published by the main loop for the interrupt. */
+static volatile uint8_t loadout[MAX_WORKERS];
 static uint16_t screen[SIDE*SIDE];
 static volatile int speed=20, pitch=100, workers=1, preset, playhead;
 static volatile int life=HITS, drawn_life=HITS, manual_age;
@@ -27,6 +40,9 @@ static void note(uint32_t channel,uint32_t key,uint32_t velocity)
 static int init(const hb_host_t *h)
 {
     host=h;
+    open_bank(&editor,h->bank_load && !h->bank_load(&editor.bank,sizeof editor.bank));
+    for (int i=0;i<MAX_WORKERS;i++) loadout[i]=gear.tool[i]=editor.bank.tool[i];
+    publish_patch();
     prepare_audio();
     return 0;
 }
@@ -35,6 +51,7 @@ static void audio(int32_t *out,uint32_t frames)
 {
     int s=speed, p=pitch, count=workers, stone=preset;
     set_life(&engine,life);
+    sync_patch(&engine.seq,patches[active_patch]);
     int delta=s*count, l=engine.life;
     if (s && (s<0 ? -1 : 1)!=engine.direction) {
         engine.direction=s<0 ? -1 : 1;
@@ -46,7 +63,9 @@ static void audio(int32_t *out,uint32_t frames)
         unsigned event=notes[tail];
         tail=(tail+1)%QUEUE_SIZE;
         int hit=advance_pick(&engine,s);
-        trigger(slot++%KEY_VOICES,increments[event>>8],event&255,stone,hit);
+        int material=sequence_hit(&engine.seq,stone,0);
+        trigger(slot++%KEY_VOICES,increments[stone_key(event>>8,material)],
+                event&255,material,hit,loadout[(hit-1)%count]);
     }
     while (frames) {
         int hit=engine.pos/TICKS, offset=engine.pos-hit*TICKS;
@@ -63,7 +82,9 @@ static void audio(int32_t *out,uint32_t frames)
             engine.manual_age=0;
             if (struck) {
                 engine.hits++;
-                if (delta>0) trigger(AUTO,rock_step(struck,stone,p),112,stone,struck);
+                int material=sequence_hit(&engine.seq,stone,delta<0);
+                if (delta>0) trigger(AUTO,rock_step(struck,material,p),112,material,
+                                     struck,loadout[(struck-1)%count]);
             }
             n=1;
         } else {
@@ -81,7 +102,7 @@ static void audio(int32_t *out,uint32_t frames)
             } else if (start>=0) {
                 rise=(12000*256)/length;
                 gain=start*rise;
-                step=(rock_step(hit,stone,p)/256)*(120+136*start/length);
+                step=(rock_step(hit,sequence_stone(&engine.seq,stone,1),p)/256)*(120+136*start/length);
             }
         }
         HB_FAR(mix_frames)(out,n,delta<0,step,gain,rise);
@@ -92,6 +113,7 @@ static void audio(int32_t *out,uint32_t frames)
         out+=2*n;
         frames-=n;
     }
+    played=engine.seq.last;
     playhead=engine.pos;
     drawn_life=engine.life;
     manual_age=engine.manual_age;
@@ -104,11 +126,50 @@ static int limit(int x,int lo,int hi)
 
 static void ui(uint32_t ev,int32_t delta)
 {
+    Panel *u=&editor.panel;
+    if (HB_EV_KIND(ev)==HB_EV_BTN_DOWN) {
+        unsigned id=HB_EV_ID(ev);
+        int page=id==HB_BTN_SEQ ? SEQ : id==HB_BTN_FX ? FX :
+                 id==HB_BTN_ENV ? ENV : id==HB_BTN_LFO ? LFO : 0;
+        if (page) { gear.open=0; u->page=u->page==page ? 0 : page; }
+        if (id==HB_BTN_EDIT) { gear.open=!gear.open; u->page=0; }
+        if (id==HB_BTN_PLAY) edit_pattern(&editor,PLAY,0);
+        if (id==HB_BTN_SAVE) {
+            for (int i=0;i<MAX_WORKERS;i++) editor.bank.tool[i]=gear.tool[i];
+            u->saved=host->bank_save && !host->bank_save(&editor.bank,sizeof editor.bank) ? 1 : -1;
+            saved_at=host->ms();
+        }
+        publish_patch();
+        return;
+    }
     if (HB_EV_KIND(ev)!=HB_EV_ENC) return;
+    if (u->page) {
+        unsigned id=HB_EV_ID(ev);
+        int control=id==HB_ENC_PRESETS ? SLOT :
+            id==HB_ENC_SELECT ? (u->page==SEQ ? CURSOR : VALUE) :
+            id==HB_ENC_ALGORITHM && u->page==SEQ ? LENGTH :
+            id==HB_ENC_KNOB4 ? VALUE : -1;
+        if (control>=0) {
+            edit_pattern(&editor,control,delta);
+            publish_patch();
+            return;
+        }
+    }
+    if (gear.open) {
+        if (HB_EV_ID(ev)==HB_ENC_SELECT) equip(&gear,workers,delta,0);
+        if (HB_EV_ID(ev)==HB_ENC_PRESETS) {
+            equip(&gear,workers,0,delta);
+            u->saved=0;
+            loadout[gear.selected]=gear.tool[gear.selected];
+        }
+    }
     if (HB_EV_ID(ev)==HB_ENC_ALGORITHM) life=limit(life+delta,1,MAX_LIFE);
     if (HB_EV_ID(ev)==HB_ENC_KNOB1) speed=limit(speed+delta,-80,80);
     if (HB_EV_ID(ev)==HB_ENC_KNOB2) pitch=limit(pitch+delta*5,50,200);
-    if (HB_EV_ID(ev)==HB_ENC_KNOB3) workers=limit(workers+delta,1,MAX_WORKERS);
+    if (HB_EV_ID(ev)==HB_ENC_KNOB3) {
+        workers=limit(workers+delta,1,MAX_WORKERS);
+        equip(&gear,workers,0,0);
+    }
     if (HB_EV_ID(ev)==HB_ENC_KNOB4) preset=limit(preset+delta,0,STONES-1);
 }
 
@@ -121,6 +182,12 @@ static void draw(uint32_t full)
     Scene scene=engine_scene(playhead%((l+1)*TICKS),l,manual_age);
     scene.workers=workers;
     scene.preset=preset;
+    scene.gear=gear;
+    if (now-saved_at>2000) editor.panel.saved=0;
+    scene.panel=editor.panel;
+    scene.panel.playing=played;
+    if (scene.panel.patch.enabled)
+        scene.preset=scene.panel.patch.pattern.stone[scene.panel.playing];
     render(screen,scene,speed*.05f);
     for (int i=0;i<SIDE*SIDE;i++)
         screen[i]=(uint16_t)((screen[i]<<8)|(screen[i]>>8));

@@ -142,8 +142,9 @@ async function selectRelease() {
   const index=Number(el("release").value || 0);
   target=releases[index];
   el("hash").textContent=target.sha256;
-  el("keys").hidden=!["0.3","0.4"].includes(target.version);
-  el("loaderNote").hidden=target.version!=="0.4";
+  el("keys").hidden=!["0.3","0.4","0.5"].includes(target.version);
+  el("loaderNote").hidden=!["0.4","0.5"].includes(target.version);
+  el("gear").hidden=target.version!=="0.5";
   el("knobs").hidden=target.version==="0.1";
   try {
     if (!native && (!window.isSecureContext || !navigator.requestMIDIAccess))

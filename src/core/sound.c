@@ -9,19 +9,6 @@ static float wave(float *phase,float step)
     return 4.f*x*(1.f-(x<0 ? -x : x));
 }
 
-typedef struct {
-    float base, ratio, decay, tail, noise, rebound;
-} Material;
-
-/* Fundamental, pick resonance, body/metal damping, grit and second chip. */
-static const Material rock[STONES] = {
-    {185.f, 4.19f, .99930f, .9987f, .31f, .21f},
-    { 78.f, 2.37f, .99970f, .9991f, .14f, .06f},
-    {305.f, 3.11f, .99989f, .9998f, .06f, .03f},
-    {426.f, 4.56f, .99949f, .9996f, .20f, .12f},
-    {118.f, 1.53f, .99978f, .9994f, .36f, .15f}
-};
-
 static float tone(const Material *m,float hit,int pitch)
 {
     return m->base*(1.f+.014f*hit*hit)*pitch*(.02f/RATE);
@@ -54,15 +41,18 @@ float key_step(int key)
 
 /* One contact surface shared by the pitched voices. A short hard tap
    excites a damped metal mode. Scattered chips re-excite it more softly. */
-static void strike(Engine *e,int preset,int final,float gain)
+static void strike(Engine *e,int preset,int final,float gain,int tool)
 {
-    static const float modes[STONES]={1.76f,1.88f,1.55f,1.61f,1.91f};
     const Material *m=&rock[preset];
+    if (e->seq.patch.pattern.length) gain*=e->seq.patch.pattern.grit*.25f;
+    if (tool==HAMMER) gain*=.70f;
+    if (tool==AXE) gain*=1.24f;
+    if (tool==SWORD) gain*=.45f;
     unsigned seed=e->noise>>16;
     e->impact=(Impact){
         .grit=.85f,.metal=.24f,.amp=gain*(.52f+m->noise),
         .mass=final ? .75f : .45f,.chips=final ? 11u : 3u,
-        .next=340u+seed%380u,.mode=modes[preset]+(seed%19)*.001f
+        .next=340u+seed%380u,.mode=m->mode+(seed%19)*.001f
     };
 }
 
@@ -102,17 +92,24 @@ int advance_pick(Engine *e,int speed)
     return hit;
 }
 
-void pick(Engine *e,int key,int velocity,int preset,int speed)
+void pick(Engine *e,int key,int velocity,int preset,int speed,int workers)
 {
     if (velocity<=0 || velocity>127 || key<0 || key>127) return;
     int life=lifespan(e);
     int hit=advance_pick(e,speed);
+    preset=sequence_hit(&e->seq,preset,0);
     const Material *m=&rock[preset];
     KeyVoice *v=&e->voices[e->next_voice++%KEY_VOICES];
-    float gain=velocity*(1.f/127.f);
-    *v=(KeyVoice){.step=key_step(key),.level=gain,
+    float gain=velocity*accent(&e->seq)*(1.f/(64*127));
+    *v=(KeyVoice){.step=key_step(stone_key(key,preset)),.level=gain,
         .decay=m->decay-.00014f*hit/life};
-    strike(e,preset,hit==life,gain);
+    int tool=e->tools[(hit-1)%workers];
+    if (tool==HAMMER) v->decay-=.0006f;
+    if (tool==AXE) v->decay-=.00025f;
+    if (tool==SWORD) v->decay=(v->decay+1.f)*.5f;
+    if (e->seq.patch.pattern.length)
+        v->decay=1.f-(1.f-v->decay)*(12-e->seq.patch.pattern.decay)*.125f;
+    strike(e,preset,hit==life,gain,tool);
 }
 
 Scene engine_scene(int pos,int life,int manual_age)
@@ -141,7 +138,11 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
     int hit=delta<0 ? before : after;
     int impact=before!=after && hit;
     if (before!=after) e->manual_age=0;
-    if (impact) ++e->hits;
+    if (impact) {
+        ++e->hits;
+        preset=sequence_hit(&e->seq,preset,delta<0);
+        m=&rock[preset];
+    }
 
     if (delta && (delta<0 ? -1 : 1)!=e->direction) {
         e->direction=delta<0 ? -1 : 1;
@@ -155,6 +156,7 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
         int span=-delta*(RATE/4);
         if (span>TICKS) span=TICKS;
         if (!after || distance>=span) return 0;
+        m=&rock[sequence_stone(&e->seq,preset,1)];
         float t=1.f-(float)distance/span;
         float step=tone(m,after*(10.f/life),pitch)*(.45f+.55f*t*t);
         e->noise=e->noise*1664525u+1013904223u;
@@ -164,7 +166,9 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
         return (int16_t)(y*t*t*24000.f);
     }
     if (impact) {
-        strike(e,preset,hit==life,1.f);
+        int tool=e->tools[(hit-1)%workers];
+        float level=accent(&e->seq)*(1.f/64.f);
+        strike(e,preset,hit==life,level,tool);
         e->phase=e->overtone=0.f;
         e->step=tone(m,hit*(10.f/life),pitch);
         e->ratio=m->ratio;
@@ -172,6 +176,14 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
         e->ring=.14f;
         e->grit=hit==life ? .25f : m->noise*.65f;
         e->decay=m->decay-.00014f*hit/life;
+        if (tool==HAMMER) { e->body*=1.4f; e->decay-=.0006f; }
+        if (tool==AXE) e->decay-=.00025f;
+        if (tool==SWORD) { e->ring*=1.7f; e->decay=(1.f+e->decay)*.5f; }
+        if (e->seq.patch.pattern.length)
+            e->decay=1.f-(1.f-e->decay)*(12-e->seq.patch.pattern.decay)*.125f;
+        e->ring*=level;
+        e->body*=level;
+        e->grit*=level;
         e->tail=m->tail;
         e->dust=hit==life ? .99979f : preset==4 ? .99925f : .995f;
         e->rebound=m->rebound;

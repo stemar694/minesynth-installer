@@ -1,7 +1,23 @@
 #include <stdlib.h>
+#include <string.h>
 #include <assert.h>
 #include "../src/MineSynth/module.c"
 
+static Bank stored;
+static int fail_save;
+static int save(const void *src,uint32_t n)
+{
+    assert(n==sizeof stored);
+    if (fail_save) return -1;
+    memcpy(&stored,src,n);
+    return 0;
+}
+static int load(void *dst,uint32_t n)
+{
+    assert(n==sizeof stored);
+    memcpy(dst,&stored,n);
+    return 0;
+}
 static unsigned frames;
 static uint32_t ms(void) { return 100; }
 static void blit(int32_t x,int32_t y,int32_t w,int32_t h,const uint16_t *px)
@@ -12,7 +28,7 @@ static void blit(int32_t x,int32_t y,int32_t w,int32_t h,const uint16_t *px)
 
 int main(void)
 {
-    hb_host_t h={.ms=ms,.blit=blit};
+    hb_host_t h={.ms=ms,.blit=blit,.bank_save=save,.bank_load=load};
     assert(hb_module.init(&h)==0);
     hb_module.draw(1);
     assert(frames==1);
@@ -34,12 +50,12 @@ int main(void)
         assert(engine.hits==(dir==1 ? 10 : 20));
     }
     hb_module.ui(HB_EV_ENC|HB_ENC_KNOB3,20);
-    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB4,20);
+    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB4,STONES);
     assert(workers==8 && preset==STONES-1);
     hb_module.draw(1);
     assert(frames==2);
     hb_module.ui(HB_EV_ENC|HB_ENC_KNOB3,-20);
-    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB4,-20);
+    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB4,-STONES);
     assert(workers==1 && preset==0);
     hb_module.ui(HB_EV_ENC|HB_ENC_KNOB1,80);
     hb_module.ui(HB_EV_ENC|HB_ENC_ALGORITHM,-100);
@@ -80,7 +96,7 @@ int main(void)
             if (k==0 || k==64) {
                 for (int a=0;a<4;a++) {
                     note(0,62+a,127);
-                    pick(&ref,62+a,127,0,speed);
+                    pick(&ref,62+a,127,0,speed,1);
                 }
             }
             hb_module.render(buffer,n);
@@ -100,6 +116,59 @@ int main(void)
         assert(engine.hits==before+4);
     }
     assert(head==tail);
+    workers=8;
+    ui(HB_EV_BTN_DOWN|HB_BTN_EDIT,0);
+    for (int i=0;i<8;i++) {
+        ui(HB_EV_ENC|HB_ENC_PRESETS,i%TOOLS);
+        assert(gear.selected==i && loadout[i]==i%TOOLS);
+        hb_module.draw(1);
+        ui(HB_EV_ENC|HB_ENC_SELECT,1);
+    }
+    assert(gear.selected==0);
+    ui(HB_EV_ENC|HB_ENC_SELECT,-1);
+    ui(HB_EV_ENC|HB_ENC_KNOB3,-7);
+    assert(gear.selected==0 && gear.tool[7]==SWORD);
+    ui(HB_EV_ENC|HB_ENC_KNOB3,7);
+    ui(HB_EV_BTN_DOWN|HB_BTN_EDIT,0);
+    assert(!gear.open);
+    for (int i=0;i<STONES;i++) {
+        int32_t buf[512]={0};
+        unsigned next=slot%KEY_VOICES;
+        preset=i;
+        note(0,69,127);
+        audio(buf,256);
+        assert(osc[next].step==increments[69+rock[i].shift]);
+    }
+    ui(HB_EV_BTN_DOWN|HB_BTN_SEQ,0);
+    ui(HB_EV_ENC|HB_ENC_ALGORITHM,-6);
+    ui(HB_EV_ENC|HB_ENC_KNOB4,31);
+    ui(HB_EV_ENC|HB_ENC_SELECT,1);
+    ui(HB_EV_ENC|HB_ENC_KNOB4,1);
+    ui(HB_EV_BTN_DOWN|HB_BTN_PLAY,0);
+    for (int j=0;j<4;j++) {
+        unsigned next=slot%KEY_VOICES;
+        note(0,69,127);
+        audio(audio_block,32);
+        assert(osc[next].step==increments[69+rock[j%2 ? 2 : 31].shift]);
+    }
+    ui(HB_EV_ENC|HB_ENC_PRESETS,1);
+    ui(HB_EV_BTN_DOWN|HB_BTN_FX,0);
+    ui(HB_EV_ENC|HB_ENC_SELECT,3);
+    ui(HB_EV_BTN_DOWN|HB_BTN_LFO,0);
+    ui(HB_EV_ENC|HB_ENC_SELECT,5);
+    ui(HB_EV_BTN_DOWN|HB_BTN_ENV,0);
+    ui(HB_EV_ENC|HB_ENC_SELECT,-1);
+    ui(HB_EV_BTN_DOWN|HB_BTN_SAVE,0);
+    assert(editor.panel.saved==1);
+    fail_save=1;
+    ui(HB_EV_BTN_DOWN|HB_BTN_SAVE,0);
+    assert(editor.panel.saved==-1);
+    memset(&editor,0,sizeof editor);
+    init(&h);
+    assert(editor.panel.slot==1 && stored.tool[7]==SWORD);
+    assert(editor.panel.patch.pattern.grit==7 && editor.panel.patch.pattern.depth==5);
+    assert(editor.panel.patch.pattern.decay==3);
+    assert(editor.bank.patterns[0].length==2 && editor.bank.patterns[0].stone[0]==31);
     hb_module.release();
     return 0;
 }

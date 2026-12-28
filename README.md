@@ -1,4 +1,4 @@
-# MineSynth 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
+# MineSynth 0.5, 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
 
 Choose a version before connecting. In 0.3 and 0.4, play the keyboard to strike at the played pitch. ALGORITHM sets rock life from 1 to 24 hits.
 
@@ -28,7 +28,7 @@ to the JieLi Linux compiler directory and AC79_SDK to JieLi AC79NN SDK
 V1.2.1 (2023-12-13). Run build-firmware.sh from this directory. The web
 workflow verifies the pinned package independently of firmware compilation.
 
-For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). The current build root contains 0.4.
+For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). For 0.4 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/485ca36). The current build root contains 0.5.
 
 ### Experimental 0.4
 
@@ -41,3 +41,12 @@ src/loader/prepare.py to it. During installation, the previous firmware
 controls the first stage. After handoff, the new loader displays sector
 progress and waits for validation before reporting success. Leave USB
 connected through restart and check the installer result.
+
+### MineSynth 0.5 controls
+
+- Knob 4 selects one of 32 stones. Quarry preserves pitch. The display shows the keyboard shift in semitones.
+- EDIT toggles equipment. SELECT chooses a worker. PRESETS equips a pickaxe, hammer, axe or sword.
+- SEQ toggles the sequencer page. PRESETS selects one of eight slots. SELECT chooses the step, knob 4 sets its stone and ALGORITHM sets length from one to eight.
+- PLAY toggles sequencing. Each strike advances one step. Automatic reverse playback goes backwards.
+- FX sets grit, ENV sets decay and LFO sets the depth of an eight-strike volume cycle. Turn SELECT to adjust and press the same button to exit.
+- SAVE writes all eight patterns, their sound settings and worker tools together. Audio may pause briefly. Wait for BANK SAVED. Playback starts off after reload.
