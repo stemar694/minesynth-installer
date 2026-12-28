@@ -1,6 +1,13 @@
 [
   {
     "product": "FM-1_998",
+    "version": "0.6",
+    "label": "Tool sounds and rock impacts",
+    "file": "MineSynth-0.6.fwsc",
+    "sha256": "0200e6ab65470fb14b644c4c7a1d7a21ee7fb9afcb6808e41918d5b35c3aa954"
+  },
+  {
+    "product": "FM-1_998",
     "version": "0.5",
     "label": "Gear, 32 stones and sequences",
     "file": "MineSynth-0.5.fwsc",

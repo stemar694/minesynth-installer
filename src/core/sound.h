@@ -1,6 +1,7 @@
 #ifndef SOUND_H
 #define SOUND_H
 #include "mine.h"
+#include "contact.h"
 enum { RATE=44100, TICKS=RATE*20, KEY_VOICES=4 };
 typedef struct {
     float step, phase, level, decay;
@@ -11,6 +12,8 @@ typedef struct {
 } Impact;
 typedef struct {
     Impact impact;
+    Contact contact;
+    Roll roll;
     Sequence seq;
     uint8_t tools[MAX_WORKERS];
     int pos, age, direction, life, manual_age;

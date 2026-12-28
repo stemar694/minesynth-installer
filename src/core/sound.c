@@ -44,10 +44,8 @@ float key_step(int key)
 static void strike(Engine *e,int preset,int final,float gain,int tool)
 {
     const Material *m=&rock[preset];
-    if (e->seq.patch.pattern.length) gain*=e->seq.patch.pattern.grit*.25f;
-    if (tool==HAMMER) gain*=.70f;
-    if (tool==AXE) gain*=1.24f;
-    if (tool==SWORD) gain*=.45f;
+    if (e->seq.patch.pattern.length) gain*=(e->seq.patch.pattern.grit+2)*(1.f/6.f);
+    start_contact(&e->contact,tool,e->noise);
     unsigned seed=e->noise>>16;
     e->impact=(Impact){
         .grit=.85f,.metal=.24f,.amp=gain*(.52f+m->noise),
@@ -59,7 +57,7 @@ static void strike(Engine *e,int preset,int final,float gain,int tool)
 static float surface(Engine *e)
 {
     Impact *s=&e->impact;
-    if (!s->chips && s->age>s->next+3200u) return 0.f;
+    if (!s->chips && s->age>s->next+3200u && e->contact.age>=CONTACT_FRAMES) return 0.f;
     if (!s->amp) return 0.f;
     e->noise=e->noise*1664525u+1013904223u;
     float n=(int)(e->noise>>16)*(1.f/32768.f)-1.f;
@@ -77,7 +75,8 @@ static float surface(Engine *e)
     s->metal=0.f;
     float out=s->grit*(n+1.4f*s->low)+.48f*ring;
     s->grit*=.988f;
-    return s->amp*out;
+    float tool=contact_frame(&e->contact)*(1.f/12500.f);
+    return s->amp*(.48f*out+tool);
 }
 
 int advance_pick(Engine *e,int speed)
@@ -217,6 +216,6 @@ int16_t next_sample(Engine *e,int speed,int pitch,int workers,int preset)
         mixed+=(int)(v->level*wave(&v->phase,v->step)*9400.f);
         v->level*=v->decay;
     }
-    mixed+=(int)(surface(e)*12500.f);
+    mixed+=(int)(surface(e)*12500.f)+roll_frame(&e->roll);
     return (int16_t)(mixed>24000 ? 24000 : mixed< -24000 ? -24000 : mixed);
 }

@@ -1,4 +1,5 @@
 #include "mine.h"
+#include "contact.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -344,13 +345,56 @@ static void sequencer(Canvas p,Panel u)
     label(p,17,168,u.desktop ? "PLAY P     SAVE ENTER" : "PLAY TOGGLE    SAVE BANK",TEAL);
 }
 
+/* A literal rock roll. Leave the sequencer and stone damage untouched. */
+static void rock_roll(Canvas p,int age)
+{
+    float t=(float)age/ROLL_FRAMES, beat=t*37.699112f;
+    int x=-25+(int)(290*t), y=158;
+    int sway=(int)(sinf(beat)*7.f), hop=(int)(fabsf(sinf(beat))*9.f);
+    box(p,71,39,98,22,INK);
+    label(p,85,45,"RICK ROLL",GOLD);
+    for (int i=0;i<30;i++)
+        box(p,i*79%238,28+((i*37+age/290)%149),3,4,i%2 ? TEAL : GOLD);
+    for (int j=-22;j<=22;j+=2) {
+        int w=(int)sqrtf((float)(484-j*j));
+        box(p,x-w,y+j,2*w,2,j<0 ? EDGE : BLUE);
+    }
+    for (int i=0;i<5;i++) {
+        float a=x/22.f+i*1.256637f;
+        int u=(int)(16*cosf(a)), v=(int)(16*sinf(a));
+        line(p,x+u/2,y+v/2,x+u,y+v,3,i==0 ? SUN : INK);
+    }
+    int cx=x+sway,cy=y-46-hop;
+    for (int side=-1;side<=1;side+=2) {
+        int foot=x+side*9;
+        line(p,cx,cy+9,foot,cy+16,6,BLUE);
+        line(p,foot,cy+16,foot-sway,y-22,5,BOOT);
+        box(p,foot-sway-4,y-24,10,4,RUST);
+        line(p,cx,cy, cx+side*16,cy+side*sway,6,RUST);
+        line(p,cx+side*16,cy+side*sway,cx+side*21,cy-7+side*sway,5,SKIN);
+        box(p,cx+side*21-3,cy-10+side*sway,7,7,GOLD);
+    }
+    box(p,cx-9,cy-4,18,16,BLUE);
+    box(p,cx-9,cy-18,18,15,SKIN);
+    box(p,cx-10,cy-14,20,5,INK);
+    box(p,cx-6,cy-14,3,2,ICE);
+    box(p,cx+3,cy-14,3,2,ICE);
+    box(p,cx-3,cy-7,6,2,0xffff);
+    box(p,cx-9,cy-25,18,8,GOLD);
+    box(p,cx-13,cy-20,26,4,GOLD);
+    box(p,cx-3,cy-25,6,6,SUN);
+}
+
 void render(Pixel *pixels,Scene s,float speed)
 {
     Canvas p={pixels,0,SIDE};
     cave(p);
-    stone(p,s);
-    if (s.workers==1) miner(p,s);
-    else crew(p,s);
+    if (s.roll) rock_roll(p,s.roll);
+    else {
+        stone(p,s);
+        if (s.workers==1) miner(p,s);
+        else crew(p,s);
+    }
     box(p,0,190,SIDE,21,INK);
     if (s.gear.open) equipment(p,s);
     if (s.panel.page) sequencer(p,s.panel);

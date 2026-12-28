@@ -25,6 +25,7 @@ typedef struct {
     float phase, debris;
     Gear gear;
     Panel panel;
+    int roll;
 } Scene;
 void set_speed(Clock *clock, float speed);
 void advance(Clock *clock, float seconds);

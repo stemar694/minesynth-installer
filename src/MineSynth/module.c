@@ -20,6 +20,7 @@ static uint16_t screen[SIDE*SIDE];
 static volatile int speed=20, pitch=100, workers=1, preset, playhead;
 static volatile int life=HITS, drawn_life=HITS, manual_age;
 static uint32_t last;
+static volatile int roll_request,roll_age;
 
 /* The main loop produces notes, the audio interrupt owns the engine. */
 enum { QUEUE_SIZE=32 };
@@ -50,6 +51,10 @@ static int init(const hb_host_t *h)
 static void audio(int32_t *out,uint32_t frames)
 {
     int s=speed, p=pitch, count=workers, stone=preset;
+    if (roll_request) {
+        engine.roll=(Roll){.age=1};
+        roll_request=0;
+    }
     set_life(&engine,life);
     sync_patch(&engine.seq,patches[active_patch]);
     int delta=s*count, l=engine.life;
@@ -105,7 +110,8 @@ static void audio(int32_t *out,uint32_t frames)
                 step=(rock_step(hit,sequence_stone(&engine.seq,stone,1),p)/256)*(120+136*start/length);
             }
         }
-        HB_FAR(mix_frames)(out,n,delta<0,step,gain,rise);
+        int reverse_tool=hit && delta<0 ? loadout[(hit-1)%count] : PICKAXE;
+        HB_FAR(mix_frames)(out,n,delta<0,step,gain,rise,reverse_tool);
         if (engine.manual_age) {
             engine.manual_age+=n;
             if (engine.manual_age>=RATE/3) engine.manual_age=s ? 0 : RATE/3;
@@ -113,6 +119,7 @@ static void audio(int32_t *out,uint32_t frames)
         out+=2*n;
         frames-=n;
     }
+    roll_age=engine.roll.age;
     played=engine.seq.last;
     playhead=engine.pos;
     drawn_life=engine.life;
@@ -133,6 +140,7 @@ static void ui(uint32_t ev,int32_t delta)
                  id==HB_BTN_ENV ? ENV : id==HB_BTN_LFO ? LFO : 0;
         if (page) { gear.open=0; u->page=u->page==page ? 0 : page; }
         if (id==HB_BTN_EDIT) { gear.open=!gear.open; u->page=0; }
+        if (id==HB_BTN_ARP) { gear.open=u->page=0; roll_request=1; }
         if (id==HB_BTN_PLAY) edit_pattern(&editor,PLAY,0);
         if (id==HB_BTN_SAVE) {
             for (int i=0;i<MAX_WORKERS;i++) editor.bank.tool[i]=gear.tool[i];
@@ -183,6 +191,7 @@ static void draw(uint32_t full)
     scene.workers=workers;
     scene.preset=preset;
     scene.gear=gear;
+    scene.roll=roll_age;
     if (now-saved_at>2000) editor.panel.saved=0;
     scene.panel=editor.panel;
     scene.panel.playing=played;

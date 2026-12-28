@@ -26,7 +26,7 @@ Scene rock_scene(float time,int life)
     int hits = (int)time;
     float phase = time - hits;
     Scene s = {hits, rock_radius(hits,life), 1, 0, life,
-               phase, hits == life ? phase : 0.f, {0}, {.page=0}};
+               phase, hits == life ? phase : 0.f, {0}, {.page=0}, 0};
     return s;
 }
 

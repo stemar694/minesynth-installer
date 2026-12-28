@@ -169,6 +169,27 @@ int main(void)
     assert(editor.panel.patch.pattern.grit==7 && editor.panel.patch.pattern.depth==5);
     assert(editor.panel.patch.pattern.decay==3);
     assert(editor.bank.patterns[0].length==2 && editor.bank.patterns[0].stone[0]==31);
+    speed=0;
+    workers=1;
+    for (unsigned tool=0;tool<TOOLS;tool++) {
+        loadout[0]=tool;
+        note(0,69,127);
+        audio(audio_block,32);
+        assert(contact_pcm==texture[tool]);
+        for (unsigned other=0;other<tool;other++)
+            assert(memcmp(texture[tool],texture[other],sizeof texture[0])!=0);
+    }
+    unsigned hits=engine.hits;
+    int pos=engine.pos;
+    ui(HB_EV_BTN_DOWN|HB_BTN_ARP,0);
+    for (int j=0;j<ROLL_FRAMES;j+=256) {
+        int32_t buf[512]={0};
+        audio(buf,256);
+        for (int k=0;k<512;k++) assert(abs(buf[k])<=24000);
+        if (!j) assert(roll_age>0);
+        hb_module.draw(1);
+    }
+    assert(!roll_age && engine.hits==hits && engine.pos==pos);
     hb_module.release();
     return 0;
 }
