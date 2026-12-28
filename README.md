@@ -1,6 +1,6 @@
-# MineSynth 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
+# MineSynth 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
 
-Choose a version before connecting. In 0.3, play the keyboard to strike at the played pitch. ALGORITHM sets rock life from 1 to 24 hits.
+Choose a version before connecting. In 0.3 and 0.4, play the keyboard to strike at the played pitch. ALGORITHM sets rock life from 1 to 24 hits.
 
 Open the published GitHub Pages site in Chrome over HTTPS. Connect a single
 standalone M-VAVE FM-1 with a USB data cable, choose **Connect FM-1** and
@@ -28,4 +28,16 @@ to the JieLi Linux compiler directory and AC79_SDK to JieLi AC79NN SDK
 V1.2.1 (2023-12-13). Run build-firmware.sh from this directory. The web
 workflow verifies the pinned package independently of firmware compilation.
 
-For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). The current build root contains 0.3.
+For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). The current build root contains 0.4.
+
+### Experimental 0.4
+
+The FM-1 mixer runs from RAM to reduce the risk of the TOO SLOW fallback
+reported with 0.3. Physical timing remains unverified. If sine takes over,
+note the status and use HOME, SELECT MineSynth, then PLAY.
+
+The firmware build stages a copy of the pinned SDK and applies
+src/loader/prepare.py to it. During installation, the previous firmware
+controls the first stage. After handoff, the new loader displays sector
+progress and waits for validation before reporting success. Leave USB
+connected through restart and check the installer result.

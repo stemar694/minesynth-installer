@@ -4,7 +4,7 @@ const html = fs.readFileSync("build/MineSynth-Installer.html","utf8");
 const encoded = html.match(/octet-stream">([^<]+)/)[1];
 const js = html.split("<script>")[1].split("</script>")[0];
 const {FakeFM1,logicalImage}=require("../build/mock.cjs");
-const image=logicalImage(new Uint8Array(fs.readFileSync("build/MineSynth-0.3.fwsc")));
+const image=logicalImage(new Uint8Array(fs.readFileSync("build/MineSynth-0.4.fwsc")));
 async function page(dev,data=encoded,access=true) {
     const el={};
     for (const [,id] of Array.from(html.matchAll(/id="([^"]+)"/g))) el[id]={disabled:true,children:[]};
@@ -49,14 +49,14 @@ async function page(dev,data=encoded,access=true) {
     const wrong=await page(new FakeFM1(image,"SMK-37 Pro_921","FM-1_998"));
     await wrong.connect.onclick();
     assert(wrong.install.disabled && /Unsupported/.test(wrong.status.textContent),wrong.status.textContent);
-    for (const i of [1,2]) {
+    for (const i of [1,2,3]) {
         const old=await page(dev);
         old.release.value=String(i);
         await old.release.onchange();
         await old.connect.onclick();
         assert(old.release.disabled && !old.install.disabled);
         await old.install.onclick();
-        assert(old.question.textContent.includes(i===1?"0.2":"0.1") && !dev.upgrades);
+        assert(old.question.textContent.includes(["0.4","0.3","0.2","0.1"][i]) && !dev.upgrades);
         await old.connect.onclick();
         assert(!old.release.disabled);
     }

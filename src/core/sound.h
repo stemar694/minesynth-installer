@@ -3,9 +3,14 @@
 #include "mine.h"
 enum { RATE=44100, TICKS=RATE*20, KEY_VOICES=4 };
 typedef struct {
-    float step, phase, partial, ratio, level, decay, click;
+    float step, phase, level, decay;
 } KeyVoice;
 typedef struct {
+    unsigned age, next, chips;
+    float grit, mass, metal, a, b, low, amp, mode;
+} Impact;
+typedef struct {
+    Impact impact;
     int pos, age, direction, life, manual_age;
     KeyVoice voices[KEY_VOICES];
     unsigned next_voice;
@@ -14,6 +19,8 @@ typedef struct {
     float ratio, tail, rebound, scrape, low;
 } Engine;
 void set_life(Engine *e,int life);
+float key_step(int key);
+int advance_pick(Engine *e,int speed);
 void pick(Engine *e,int key,int velocity,int preset,int speed);
 Scene engine_scene(int pos,int life,int manual_age);
 /* Speed in twentieths, pitch in percent. Zero-initialize before playback. */

@@ -43,7 +43,7 @@ void set_life(Engine *e,int life)
 }
 
 /* Twelve equal-tempered notes at octave -1, scaled once per key press. */
-static float key_step(int key)
+float key_step(int key)
 {
     static const float hz[12]={
         8.175799f,8.661957f,9.177024f,9.722718f,10.300861f,10.913382f,
@@ -52,9 +52,46 @@ static float key_step(int key)
     return hz[key%12]*(1u<<(key/12))*(2.f/RATE);
 }
 
-void pick(Engine *e,int key,int velocity,int preset,int speed)
+/* One contact surface shared by the pitched voices. A short hard tap
+   excites a damped metal mode. Scattered chips re-excite it more softly. */
+static void strike(Engine *e,int preset,int final,float gain)
 {
-    if (velocity<=0 || velocity>127 || key<0 || key>127) return;
+    static const float modes[STONES]={1.76f,1.88f,1.55f,1.61f,1.91f};
+    const Material *m=&rock[preset];
+    unsigned seed=e->noise>>16;
+    e->impact=(Impact){
+        .grit=.85f,.metal=.24f,.amp=gain*(.52f+m->noise),
+        .mass=final ? .75f : .45f,.chips=final ? 11u : 3u,
+        .next=340u+seed%380u,.mode=modes[preset]+(seed%19)*.001f
+    };
+}
+
+static float surface(Engine *e)
+{
+    Impact *s=&e->impact;
+    if (!s->chips && s->age>s->next+3200u) return 0.f;
+    if (!s->amp) return 0.f;
+    e->noise=e->noise*1664525u+1013904223u;
+    float n=(int)(e->noise>>16)*(1.f/32768.f)-1.f;
+    if (++s->age==s->next && s->chips) {
+        s->chips--;
+        s->grit=s->mass;
+        s->metal=.15f*s->mass;
+        s->mass*=.82f;
+        if (s->chips) s->next+=510u+((e->noise>>16)%1960u);
+    }
+    s->low+=.21f*(n-s->low);
+    float ring=s->mode*s->a-.995f*s->b+s->metal;
+    s->b=s->a;
+    s->a=ring;
+    s->metal=0.f;
+    float out=s->grit*(n+1.4f*s->low)+.48f*ring;
+    s->grit*=.988f;
+    return s->amp*out;
+}
+
+int advance_pick(Engine *e,int speed)
+{
     int life=lifespan(e);
     int hit=e->pos/TICKS+1;
     if (hit>life) hit=1;
@@ -62,14 +99,20 @@ void pick(Engine *e,int key,int velocity,int preset,int speed)
     e->pos=hit*TICKS+(speed<0 ? TICKS/2 : 0);
     e->manual_age=1;
     e->hits++;
+    return hit;
+}
+
+void pick(Engine *e,int key,int velocity,int preset,int speed)
+{
+    if (velocity<=0 || velocity>127 || key<0 || key>127) return;
+    int life=lifespan(e);
+    int hit=advance_pick(e,speed);
     const Material *m=&rock[preset];
     KeyVoice *v=&e->voices[e->next_voice++%KEY_VOICES];
     float gain=velocity*(1.f/127.f);
     *v=(KeyVoice){.step=key_step(key),.level=gain,
-        .decay=m->decay-.00014f*hit/life,.ratio=m->ratio,
-        .click=gain*(hit==life ? .44f : m->noise)};
-    /* Keep bright upper partials below Nyquist. */
-    while (v->ratio*v->step>=.98f) v->ratio*=.5f;
+        .decay=m->decay-.00014f*hit/life};
+    strike(e,preset,hit==life,gain);
 }
 
 Scene engine_scene(int pos,int life,int manual_age)
@@ -102,6 +145,7 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
 
     if (delta && (delta<0 ? -1 : 1)!=e->direction) {
         e->direction=delta<0 ? -1 : 1;
+        if (delta<0 && !e->manual_age) e->impact.amp=0.f;
         e->body=e->ring=e->grit=e->scrape=0.f;
     }
     if (delta<0) {
@@ -120,12 +164,13 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
         return (int16_t)(y*t*t*24000.f);
     }
     if (impact) {
+        strike(e,preset,hit==life,1.f);
         e->phase=e->overtone=0.f;
         e->step=tone(m,hit*(10.f/life),pitch);
         e->ratio=m->ratio;
-        e->body=.33f;
-        e->ring=.23f;
-        e->grit=hit==life ? .39f : m->noise;
+        e->body=.25f;
+        e->ring=.14f;
+        e->grit=hit==life ? .25f : m->noise*.65f;
         e->decay=m->decay-.00014f*hit/life;
         e->tail=m->tail;
         e->dust=hit==life ? .99979f : preset==4 ? .99925f : .995f;
@@ -157,14 +202,9 @@ int16_t next_sample(Engine *e,int speed,int pitch,int workers,int preset)
     for (int i=0;i<KEY_VOICES;i++) {
         KeyVoice *v=&e->voices[i];
         if (v->level<.00005f) continue;
-        e->noise=e->noise*1664525u+1013904223u;
-        float noise=(int)(e->noise>>16)*(1.f/32768.f)-1.f;
-        float y=v->level*(.65f*wave(&v->phase,v->step)
-                         +.18f*wave(&v->partial,v->step*v->ratio))
-                +v->click*noise;
+        mixed+=(int)(v->level*wave(&v->phase,v->step)*9400.f);
         v->level*=v->decay;
-        v->click*=.994f;
-        mixed+=(int)(y*12000.f);
     }
-    return (int16_t)(mixed>30000 ? 30000 : mixed< -30000 ? -30000 : mixed);
+    mixed+=(int)(surface(e)*12500.f);
+    return (int16_t)(mixed>24000 ? 24000 : mixed< -24000 ? -24000 : mixed);
 }

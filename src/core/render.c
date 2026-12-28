@@ -7,16 +7,18 @@ enum { INK=0x1085, FAR=0x1928, WALL=0x21cb, EDGE=0x32ad,
        TEAL=0x45b4, ICE=0xaffb, GOLD=0xfe04, SUN=0xffb0,
        RUST=0xa206, SKIN=0xfc4a, BOOT=0x5168, BLUE=0x3371 };
 typedef uint16_t Pixel;
+typedef struct { Pixel *pixels; int shift, bottom; } Canvas;
 
-static void box(Pixel *p, int x, int y, int w, int h, Pixel c)
+static void box(Canvas p, int x, int y, int w, int h, Pixel c)
 {
-    for (int j=y; j<y+h && j<SIDE; ++j)
+    y+=p.shift;
+    for (int j=y; j<y+h && j<p.bottom; ++j)
         if (j>=0)
             for (int i=x; i<x+w && i<SIDE; ++i)
-                if (i>=0) p[j*SIDE+i]=c;
+                if (i>=0) p.pixels[j*SIDE+i]=c;
 }
 
-static void line(Pixel *p,int x,int y,int u,int v,int width,Pixel c)
+static void line(Canvas p,int x,int y,int u,int v,int width,Pixel c)
 {
     int dx=abs(u-x), dy=-abs(v-y), err=dx+dy;
     for (;;) {
@@ -28,7 +30,7 @@ static void line(Pixel *p,int x,int y,int u,int v,int width,Pixel c)
     }
 }
 
-static void cave(Pixel *p)
+static void cave(Canvas p)
 {
     box(p,0,0,240,240,FAR);
     for (int i=0;i<60;i++) {
@@ -58,10 +60,14 @@ static const Pixel palette[STONES][4]={
     {SUN,0xfbc5,0xc165,0x7805}
 };
 
-static void stone(Pixel *p,Scene s)
+static void stone(Canvas p,Scene s)
 {
     int r=s.radius, x=s.workers==1 ? 132 : 120, y=s.workers==1 ? 182-r : 126;
     const Pixel *c=palette[s.preset];
+    if (r && s.hits && s.phase<.18f) {
+        float kick=1.f-s.phase/.18f;
+        x+=(int)(4.f*kick*cosf(s.phase*87.f))*(s.hits%2?1:-1);
+    }
     if (r) {
         /* Chisel flat facets out of the stepped silhouette. */
         for (int j=-r;j<r;j++) {
@@ -89,7 +95,7 @@ static void stone(Pixel *p,Scene s)
     for (int i=0;i<(r ? 8 : 40);i++) {
         float a=i*2.4f;
         int reach=r ? 32 : 45+i*31%78;
-        int side=s.workers>1 && s.hits%2==0 ? 1 : -1;
+        int side=((s.hits-1)%s.workers)%2 ? 1 : -1;
         int u=x+side*(s.workers>1 ? r-3 : r/2)+(int)(cosf(a)*reach*t);
         int v=y-r/2-(r ? 0 : 18)+(int)((sinf(a)-1.f)*reach*t+(r ? 70.f : 180.f)*t*t);
         int size=(int)((r ? 5 : 12)*(1.f-t));
@@ -97,17 +103,44 @@ static void stone(Pixel *p,Scene s)
     }
 }
 
-static void miner(Pixel *p, Scene s)
+/* Clip moving sprites at the near lip. The same pose plays backwards
+   when a shattered stone is reconstructed. */
+static Canvas shaft(Canvas p,Scene s,int i,int x,int floor,int w,int depth)
 {
+    float rise=1.f;
+    if (!s.hits) rise=(s.phase-.034f*i)*1.95f;
+    if (s.hits==s.life) rise=(1.f-s.phase)*2.6f;
+    rise=fminf(1.f,fmaxf(0.f,rise));
+    rise=rise*rise*(3.f-2.f*rise);
+    box(p,x-w+4,floor-7,w*2-8,12,EDGE);
+    box(p,x-w,floor-4,w*2,7,BOOT);
+    box(p,x-w+2,floor-4,w*2-4,6,0x0002);
+    box(p,x-w+4,floor+2,w*2-8,3,RUST);
+    box(p,x-w+6,floor+2,w/2,1,GOLD);
+    if (rise>0.f && rise<1.f)
+        for (int j=0;j<6;j++) {
+            int dx=(j%2?1:-1)*(w-5+(int)(rise*12.f));
+            int dy=(int)(rise*(1.f-rise)*(28+j*8));
+            box(p,x+dx,floor-dy,3,3,j%3?EDGE:GOLD);
+        }
+    p.shift=(int)((1.f-rise)*depth);
+    p.bottom=floor+2;
+    return p;
+}
+
+static void miner(Canvas p, Scene s)
+{
+    p=shaft(p,s,0,55,181,31,122);
     /* Hold contact, lift slowly, then accelerate into the next hit. */
     float f=s.phase;
     float lift=f<.1f ? 0.f : f<.75f ? (f-.1f)/.65f :
                1.f-16.f*(f-.75f)*(f-.75f);
     if (s.hits==s.life) lift=fminf(1.f, fmaxf(0.f, (f-.25f)*2.f));
     if (!s.hits && f<.75f) lift=1.f;
-    int x=57-(int)(lift*7), y=151-(int)(lift*6);
-    box(p,35,168,14,14,BOOT);
-    box(p,56,168,15,14,BOOT);
+    float recoil=s.hits && f<.25f ? sinf(f*12.56637f) : 0.f;
+    int x=57-(int)(lift*7+recoil*4), y=151-(int)(lift*6)+(int)(recoil*4);
+    box(p,35,163,14,19,BOOT);
+    box(p,56,163,15,19,BOOT);
     box(p,34,176,19,6,RUST);
     box(p,56,176,20,6,RUST);
     box(p,x-18,y-5,30,26,INK);
@@ -154,13 +187,14 @@ static void miner(Pixel *p, Scene s)
 }
 
 /* Each impact belongs to the next worker, alternating sides. */
-static void crew(Pixel *p,Scene s)
+static void crew(Canvas base,Scene s)
 {
     for (int i=0;i<s.workers;i++) {
         int side=i%2 ? -1 : 1;
         int rows=(s.workers+1-i%2)/2;
         int y=126+(2*(i/2)-rows+1)*20;
         int x=120-83*side;
+        Canvas p=shaft(base,s,i,x,y+16,16,56);
         int winding=s.hits<s.life && s.hits%s.workers==i;
         int struck=s.hits && (s.hits-1)%s.workers==i;
         float contact=0.f;
@@ -173,14 +207,25 @@ static void crew(Pixel *p,Scene s)
         int u=x+side*22+(int)((tx-x-side*22)*contact);
         int v=y-27+(int)((ty-y+27)*contact);
         Pixel cap=contact>.45f ? SUN : GOLD;
-        box(p,x-14,y+16,28,3,INK);
+        /* Alternating crews wear blue and copper work clothes. */
+        int woman=i%2;
+        y+=(int)(contact*3.f+1.6f*sinf((s.hits+s.phase)*6.283185f+i));
+        if (woman) {
+            int swing=(int)(5.f*contact);
+            line(p,x-side*8,y-10,x-side*(14+swing),y-6,6,RUST);
+            line(p,x-side*(14+swing),y-6,x-side*14,y+3-swing,5,0xd365);
+            box(p,x-side*14-2,y-swing,4,3,GOLD);
+        }
         box(p,x-10,y+9,8,7,BOOT);
         box(p,x+2,y+9,8,7,BOOT);
         box(p,x-9,y-2,18,14,INK);
-        box(p,x-7,y,14,10,BLUE);
+        box(p,x-7,y,14,10,woman ? 0xe349 : BLUE);
+        box(p,x-6,y+6,12,2,BOOT);
         box(p,x-10,y-13,20,13,INK);
         box(p,x-7+side*2,y-11,14,10,SKIN);
         box(p,x+side*5-1,y-9,3,4,INK);
+        if (woman) box(p,x+5,y-11,4,10,RUST);
+        else box(p,x-6,y-4,14,5,BOOT);
         box(p,x-8,y-18,16,6,cap);
         box(p,x-12,y-14,24,3,cap);
         box(p,x+side*6-2,y-18,5,5,0xffff);
@@ -194,7 +239,7 @@ static void crew(Pixel *p,Scene s)
 }
 
 /* Three-by-five status type, rows packed from top to bottom. */
-static void label(Pixel *p,int x,const char *name,Pixel color)
+static void label(Canvas p,int x,const char *name,Pixel color)
 {
     static const unsigned short glyph[26]={
         025755,065656,034443,0,074647,0,0,0,072227,0,0,044447,057755,
@@ -207,7 +252,7 @@ static void label(Pixel *p,int x,const char *name,Pixel color)
     }
 }
 
-static void digit(Pixel *p,int n,int x,int y)
+static void digit(Canvas p,int n,int x,int y)
 {
     static const unsigned short digits[10]={
         075557,026227,071747,071717,055711,074717,074757,071111,075757,075717
@@ -216,8 +261,9 @@ static void digit(Pixel *p,int n,int x,int y)
         box(p,x+2*(i%3),y+2*(i/3),2,2,SUN);
 }
 
-void render(Pixel *p,Scene s,float speed)
+void render(Pixel *pixels,Scene s,float speed)
 {
+    Canvas p={pixels,0,SIDE};
     cave(p);
     stone(p,s);
     if (s.workers==1) miner(p,s);

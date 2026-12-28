@@ -1,6 +1,13 @@
 [
   {
     "product": "FM-1_998",
+    "version": "0.4",
+    "label": "Experimental \u00b7 Flash progress and miners",
+    "file": "MineSynth-0.4.fwsc",
+    "sha256": "6de1d3decc1d77795d7d803d99958d1dfd95c232ed4696030996e85500188f05"
+  },
+  {
+    "product": "FM-1_998",
     "version": "0.3",
     "label": "Keyboard and rock life",
     "file": "MineSynth-0.3.fwsc",

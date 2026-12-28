@@ -5,10 +5,10 @@ const fs=require("fs");
 const {CoreMidi}=require("../build/transport.cjs");
 const {Controller}=require("../build/protocol.cjs");
 const {FakeFM1,FakeDock,logicalImage}=require("../build/mock.cjs");
-const raw=new Uint8Array(fs.readFileSync("build/MineSynth-0.3.fwsc"));
+const raw=new Uint8Array(fs.readFileSync("build/MineSynth-0.4.fwsc"));
 if (!global.crypto) global.crypto={subtle:{digest:async(_,b)=>require("crypto").createHash("sha256").update(b).digest()}};
 const dev=new FakeFM1(logicalImage(raw),"FM-1_921","FM-1_998");
-const dock=new FakeDock({banks:[],info:{version:"0.3",build:"fixture"}});
+const dock=new FakeDock({banks:[],info:{version:"0.4",build:"fixture"}});
 const reply=dock.reply;
 dock.reply=(cmd,seq,bytes)=>{
   if (cmd===3) bytes[2]=0; // the upstream fixture reports SMK-37 by default
@@ -39,7 +39,7 @@ const plugin={
   assert.deepStrictEqual([...steps],["stage","loader","write","restart"]);
   assert.strictEqual(dev.bad,0);
   assert.strictEqual(dev.upgrades,2);
-  assert.strictEqual(controller.info.version,"0.3");
+  assert.strictEqual(controller.info.version,"0.4");
   await controller.disconnect();
   console.log("Simulated native bridge and Dock version verification passed");
 })().catch(e=>{console.error(e);process.exitCode=1;});

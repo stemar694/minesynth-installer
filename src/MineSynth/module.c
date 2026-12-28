@@ -22,9 +22,12 @@ static void note(uint32_t channel,uint32_t key,uint32_t velocity)
     head=next;
 }
 
+#include "mixer.h"
+
 static int init(const hb_host_t *h)
 {
     host=h;
+    prepare_audio();
     return 0;
 }
 
@@ -32,15 +35,62 @@ static void audio(int32_t *out,uint32_t frames)
 {
     int s=speed, p=pitch, count=workers, stone=preset;
     set_life(&engine,life);
-    while (tail!=head) {
+    int delta=s*count, l=engine.life;
+    if (s && (s<0 ? -1 : 1)!=engine.direction) {
+        engine.direction=s<0 ? -1 : 1;
+        osc[AUTO].amp=0;
+        tex_end=0;
+    }
+    /* Bound burst cost. Additional notes wait for the following block. */
+    for (int i=0;i<KEY_VOICES && tail!=head;i++) {
         unsigned event=notes[tail];
         tail=(tail+1)%QUEUE_SIZE;
-        pick(&engine,event>>8,event&255,stone,s);
+        int hit=advance_pick(&engine,s);
+        trigger(slot++%KEY_VOICES,increments[event>>8],event&255,stone,hit);
     }
-    while (frames--) {
-        int sample=next_sample(&engine,s,p,count,stone);
-        *out+++=sample;
-        *out+++=sample;
+    while (frames) {
+        int hit=engine.pos/TICKS, offset=engine.pos-hit*TICKS;
+        unsigned n=frames>256 ? 256 : frames;
+        /* Split at the exact sample that crosses an impact boundary. */
+        int distance=delta<0 ? offset : TICKS-1-offset;
+        int rate=delta<0 ? -delta : delta;
+        if (rate && distance<(int)n*rate) n=distance/rate;
+        if (!n) {
+            engine.pos+=delta;
+            if (engine.pos<0) engine.pos+=(l+1)*TICKS;
+            if (engine.pos>=(l+1)*TICKS) engine.pos-=(l+1)*TICKS;
+            int struck=delta<0 ? hit : engine.pos/TICKS;
+            engine.manual_age=0;
+            if (struck) {
+                engine.hits++;
+                if (delta>0) trigger(AUTO,rock_step(struck,stone,p),112,stone,struck);
+            }
+            n=1;
+        } else {
+            engine.pos+=delta*(int)n;
+        }
+        int gain=0,rise=0;
+        uint32_t step=0;
+        if (delta<0 && hit && offset>=rate) {
+            int span=rate*(RATE/4);
+            if (span>TICKS) span=TICKS;
+            int length=span/rate, start=length-offset/rate;
+            if (start<0 && -start<(int)n) {
+                engine.pos-=delta*((int)n+start);
+                n=-start;
+            } else if (start>=0) {
+                rise=(12000*256)/length;
+                gain=start*rise;
+                step=(rock_step(hit,stone,p)/256)*(120+136*start/length);
+            }
+        }
+        HB_FAR(mix_frames)(out,n,delta<0,step,gain,rise);
+        if (engine.manual_age) {
+            engine.manual_age+=n;
+            if (engine.manual_age>=RATE/3) engine.manual_age=s ? 0 : RATE/3;
+        }
+        out+=2*n;
+        frames-=n;
     }
     playhead=engine.pos;
     drawn_life=engine.life;
@@ -80,8 +130,8 @@ static void draw(uint32_t full)
 static void release(void)
 {
     tail=head;
-    engine.body=engine.grit=engine.ring=engine.scrape=0.f;
-    for (int i=0;i<KEY_VOICES;i++) engine.voices[i].level=0.f;
+    tex_end=0;
+    for (int i=0;i<=AUTO;i++) osc[i].amp=0;
 }
 static void ignore(uint32_t ch,uint32_t key,uint32_t val)
 {

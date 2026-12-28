@@ -13,9 +13,10 @@ for name, expected in build.SDK_SHA256.items():
         raise SystemExit("Unexpected AC79 SDK file: " + name)
 PY
 ./build-dock.sh
+sdk=$(python3 src/loader/prepare.py "$sdk")
 python3 "$sdk/tools/build.py" --board fm1 --modules "$PWD/src/MineSynth" \
-    --name MineSynth --app-name MineSynth --identity FM-1_998 --release 0.3
-file=MineSynth-0.3.fwsc
+    --name MineSynth --app-name MineSynth --identity FM-1_998 --release 0.4
+file=MineSynth-0.4.fwsc
 python3 - "$sdk/build/$file" <<'PY'
 import sys
 import fm1_install as installer
