@@ -34,6 +34,7 @@ details{margin-top:16px}summary{padding:10px 0}output{min-height:3em}
 #diag-log{background:#0d1620;border-radius:8px;padding:12px;max-height:min(34vh,300px);overflow:auto;font:12px/1.6 monospace;user-select:text}
 #diagnostics nav{margin:8px 0}#diagnostics button{flex:1;padding:10px 6px}
 #diag-feedback{color:#9be7e2}
+select{display:block;width:100%;margin:6px 0;padding:12px;background:#0d1620;color:#7ee5d5;border:1px solid #527184;border-radius:9px;font:inherit}
 </style>
 <main>
 <header><svg width="66" height="66" viewBox="0 0 16 16" aria-hidden="true">
@@ -41,8 +42,11 @@ details{margin-top:16px}summary{padding:10px 0}output{min-height:3em}
 <path fill="#adeeee" d="M1 7h2V5h2V3h6v2H8v2H5v2H1z"/>
 <path fill="#27728a" d="M5 15v-2h4v-2h2V7h4v6h-2v2z"/>
 <path fill="#ffcb6b" d="M13 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/></svg>
-<div><small>M-VAVE FM-1 / FIRMWARE 0.2</small><h1>MineSynth</h1></div></header>
+<div><small>M-VAVE FM-1 / FIRMWARE</small><h1>MineSynth</h1></div></header>
 <section>
+<label for="release"><strong>Firmware version</strong></label>
+<select id="release" disabled>@OPTIONS@</select>
+<p id="keys">Play a key to strike its note, even at zero speed. Turn ALGORITHM to set rock life from 1 to 24 hits.</p>
 <strong>Experimental firmware</strong>
 <p>This update replaces your FM-1 firmware and may affect saved sounds. Back up anything you need first. This build has not been tested on hardware.</p>
 <p>Connect one standalone FM-1 with a USB data cable. On Android, open this page in Chrome and use a USB-C data cable or USB host adapter. Close other MIDI apps. Allow MIDI access when prompted.</p>
@@ -80,13 +84,13 @@ If interrupted, keep the unit powered. Only resume a known interruption of this 
 <nav><button class="secondary" id="cancel" autofocus>Cancel</button><button id="approve">Continue</button></nav>
 </dialog>
 <p>Keep the screen awake and this page in front until verification finishes. Turn down the volume first.</p>
-<footer>Knob 1 · Speed and direction &nbsp; / &nbsp; Knob 2 · Pitch<br>Knob 3 · Workers &nbsp; / &nbsp; Knob 4 · Stone
+<footer><span id="knobs">Knob 1 · Speed and direction &nbsp; / &nbsp; Knob 2 · Pitch<br>Knob 3 · Workers &nbsp; / &nbsp; Knob 4 · Stone</span>
 <details><summary>Package and licenses</summary><pre>FM-1_998
-SHA-256 @HASH@
+SHA-256 <span id="hash"></span>
 Updater from joakimeriksson/fm1-dock, based on Felucca
 GPL-3.0-only · See source for copyright notices
 @LICENSE@</pre></details></footer>
 </main>
-<script id="firmware" type="application/octet-stream">@DATA@</script>
+@FIRMWARE@
 <script>@JS@</script>
 </html>

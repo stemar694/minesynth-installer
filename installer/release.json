@@ -1,6 +1,23 @@
-{
-  "product": "FM-1_998",
-  "version": "0.2",
-  "file": "MineSynth-0.2.fwsc",
-  "sha256": "62244d8da10d77e50b46c217fe1b004b51d9bfaa18f0f8624a4abdd2d762d2fa"
-}
+[
+  {
+    "product": "FM-1_998",
+    "version": "0.3",
+    "label": "Keyboard and rock life",
+    "file": "MineSynth-0.3.fwsc",
+    "sha256": "55261cb4aee27445637198e3f9918aaa263de51f7bd70338f31e08da7f2c6438"
+  },
+  {
+    "product": "FM-1_998",
+    "version": "0.2",
+    "label": "Workers and stones",
+    "file": "MineSynth-0.2.fwsc",
+    "sha256": "62244d8da10d77e50b46c217fe1b004b51d9bfaa18f0f8624a4abdd2d762d2fa"
+  },
+  {
+    "product": "FM-1_998",
+    "version": "0.1",
+    "label": "Original miner",
+    "file": "MineSynth-0.1.fwsc",
+    "sha256": "c8674a93b2a2061c611a24d76930eeb702bfbc46d8dbc975ac678ed16493f89b"
+  }
+]

@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+export JIELI_TOOLCHAIN="${JIELI_TOOLCHAIN:-$PWD/build/jieli}"
+export AC79_SDK="${AC79_SDK:-$PWD/build/ac79}"
+sdk="${FM1_DOCK:-$PWD/build/sdk}"
+export PYTHONPATH="$sdk/tools"
+python3 - <<'PY'
+import hashlib
+import build, fm1pkg_make
+for name, expected in build.SDK_SHA256.items():
+    if hashlib.sha256(fm1pkg_make.sdk_file(name)).hexdigest() != expected:
+        raise SystemExit("Unexpected AC79 SDK file: " + name)
+PY
+./build-dock.sh
+python3 "$sdk/tools/build.py" --board fm1 --modules "$PWD/src/MineSynth" \
+    --name MineSynth --app-name MineSynth --identity FM-1_998 --release 0.1
+file=MineSynth-0.1.fwsc
+python3 - "$sdk/build/$file" <<'PY'
+import sys
+import fm1_install as installer
+product, image = installer.load_package(sys.argv[1], False)
+if product != "FM-1_998" or installer.package_board(image) != "fm1":
+    raise SystemExit("Unexpected firmware identity or board")
+print("Installer package checks passed for", product)
+PY
+cp "$sdk/build/$file" build/
+(cd build && sha256sum "$file" > "$file.sha256")

@@ -16,13 +16,20 @@ void advance(Clock *clock, float seconds)
     clock->time = t >= period ? 0.f : t;
 }
 
-Scene sample_scene(float time)
+int rock_radius(int hits,int life)
+{
+    return hits>=life ? 0 : 42-30*hits/life;
+}
+
+Scene rock_scene(float time,int life)
 {
     int hits = (int)time;
     float phase = time - hits;
-    Scene s = {hits, hits == HITS ? 0 : 42 - 3 * hits, 1, 0,
-               phase, hits == HITS ? phase : 0.f};
+    Scene s = {hits, rock_radius(hits,life), 1, 0, life,
+               phase, hits == life ? phase : 0.f};
     return s;
 }
+
+Scene sample_scene(float time) { return rock_scene(time,HITS); }
 
 const char *const stone_names[STONES] = {"QUARRY","BASALT","QUARTZ","ICE","EMBER"};

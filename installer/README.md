@@ -1,6 +1,6 @@
 # MineSynth installer
 
-Firmware 0.2 is unchanged. The installer targets a single standalone FM-1.
+Choose 0.3 (default), 0.2 or 0.1 before connecting. Disconnect to change versions. The installer targets a single standalone FM-1.
 The UI is shared by the static HTTPS site, offline file and Capacitor shell.
 There is no application server. Only the connected client talks to the device.
 
@@ -11,7 +11,7 @@ See firmware/src/ota.c, firmware/loader/loader.c, docs/dock.js and
 docs/install/fm1ota.js there. Preserve the GPL-3.0-only notices.
 
 - A SysEx handshake supplies model and software identity, no unique unit ID.
-  FM-1_998 is shared by releases 0.1 and 0.2. Dock INFO can supply the
+  FM-1_998 is shared by releases 0.1, 0.2 and 0.3. Dock INFO can supply the
   actual release. The loader's ota-FM-1_900 identity is also shared.
 - Only a user-confirmed update may stage the loader. The device pulls up
   to 512 bytes per request. Preserve the original settling delays. A second
@@ -36,9 +36,9 @@ docs/install/fm1ota.js there. Preserve the GPL-3.0-only notices.
 The development build uses build/sdk at the revision above, esbuild 0.25.0,
 Python 3.11 and Node. From the project root set ESBUILD to the executable,
 run python3 build-web.py and python3 tests/web.py. Type-check the transport
-with TypeScript 5.0.4 using tsc -p installer. The pinned release in
+with TypeScript 5.0.4 using tsc -p installer. Each pinned release in
 release.json must match the package. For a fresh checkout the script reads
-the embedded package from the checked-in Pi page, validates its pinned SHA
+the corresponding embedded package from the checked-in Pi page, validates its pinned SHA
 and checks its layout with the upstream installer. Update the manifest
 deliberately for new firmware. The website contains no remote dependencies.
 
@@ -46,7 +46,7 @@ deliberately for new firmware. The website contains no remote dependencies.
 - minesynth-pi/index.html is the identical existing Raspberry Pi target.
 - build/MineSynth-Mac.zip remains the offline file for browsers permitting
   local MIDI access. Prefer the HTTPS site.
-- installer/www receives the same page for the iOS shell in the development checkout.
+- installer/www receives the same page for the [iOS shell](native/README.md).
 
 Choose Settings → Pages → GitHub Actions. Pushes to the default branch
 publish automatically. To redeploy, choose Actions → MineSynth installer

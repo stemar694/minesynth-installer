@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-import {Controller,validate} from "../installer/src/protocol";
+import {Controller,validate,releases} from "../installer/src/protocol";
 import {WebMidi,CoreMidi} from "../installer/src/transport";
 import {diagnostics} from "./diagnostics";
 import {Power} from "../installer/src/power";
@@ -10,10 +10,11 @@ const native=window.Capacitor?.isNativePlatform?.() &&
   window.Capacitor.Plugins?.MineSynthMidi;
 const diag=diagnostics(native);
 const power=new Power(native,text=>{el("power").textContent=text;});
-let controller,busy=false,writing=false,ready=false;
+let target=releases[0],controller,busy=false,writing=false,ready=false;
 
 function controls() {
   const connected=!!controller?.identity;
+  el("release").disabled=busy || connected;
   el("connect").disabled=busy || !ready;
   el("connect").textContent=connected?"Disconnect":"Connect FM-1";
   el("install").disabled=busy || !connected;
@@ -30,7 +31,7 @@ function stage(name,count) {
     loader:"Waiting for the USB loader…",
     write:"Writing firmware · "+count+" requests",
     restart:"Restarting and checking the version…",
-    done:"MineSynth 0.2 verified. You can disconnect."
+    done:"MineSynth "+target.version+" verified. You can disconnect."
   };
   const steps=el("steps");
   steps.hidden=false;
@@ -133,16 +134,25 @@ el("file").onchange=()=>run(async()=>{
   say(ok?"Preset banks restored and verified.":"Restore cancelled.");
 });
 
-(async()=>{
+async function selectRelease() {
+  if (busy || controller?.identity) return;
+  busy=true;
+  ready=false;
+  controls();
+  const index=Number(el("release").value || 0);
+  target=releases[index];
+  el("hash").textContent=target.sha256;
+  el("keys").hidden=target.version!=="0.3";
+  el("knobs").hidden=target.version==="0.1";
   try {
     if (!native && (!window.isSecureContext || !navigator.requestMIDIAccess))
       throw Error("Web MIDI unavailable. Try desktop Chrome or Edge over HTTPS. On iPhone and iPad a native app is required.");
     if (!window.crypto?.subtle || !el("review").showModal)
       throw Error("This environment lacks firmware verification or confirmation support.");
-    const raw=Uint8Array.from(atob(el("firmware").textContent),c=>c.charCodeAt(0));
-    await validate(raw);
+    const raw=Uint8Array.from(atob(el(index?"firmware-"+index:"firmware").textContent),c=>c.charCodeAt(0));
+    await validate(raw,target);
     const midi=native?new CoreMidi(native):new WebMidi(diag);
-    controller=new Controller(midi,raw,stage);
+    controller=new Controller(midi,raw,stage,target);
     controller.onLost=error=>{
       diag.error(error);
       if (busy) {
@@ -155,4 +165,7 @@ el("file").onchange=()=>run(async()=>{
     say("Package verified · Connect your FM-1.");
     controls();
   } catch (e) { diag.error(e); say("Setup stopped. "+e.message); }
-})();
+  finally { busy=false; controls(); }
+}
+el("release").onchange=selectRelease;
+selectRelease();

@@ -6,9 +6,10 @@ import {MAXDATA,UPGRADE,parseRequest,response} from "./wire";
 import {Dock,hbkPack,hbkUnpack,BANK_MAX} from "../../build/sdk/docs/dock.js";
 import {checkPackage,addonsBelow,packageEnd} from "../../build/sdk/docs/install/fm1install.js";
 
-import release from "../release.json";
-export {release};
-export const validate=bytes=>checkPackage(bytes,release);
+import releases from "../release.json";
+export const release=releases[0];
+export {releases};
+export const validate=(bytes,target=release)=>checkPackage(bytes,target);
 const LOADER="ota-FM-1_900";
 
 export async function transfer(port,image,writing,step) {
@@ -41,7 +42,8 @@ export async function transfer(port,image,writing,step) {
 }
 
 export class Controller {
-  constructor(midi,raw,step) {
+  constructor(midi,raw,step,target=release) {
+    this.release=target;
     this.midi=midi;
     this.raw=raw;
     this.step=step;
@@ -99,7 +101,8 @@ export class Controller {
     throw Error("USB device did not return. Check power and the USB connection.");
   }
   async install(ask) {
-    const pkg=await validate(this.raw);
+    const release=this.release;
+    const pkg=await validate(this.raw,release);
     await this.recheck();
     const recovery=this.identity===LOADER;
     if (!recovery) {
@@ -114,8 +117,8 @@ export class Controller {
       } finally { dock.close(); }
     }
     const question=recovery ?
-      "Only resume if this exact MineSynth 0.2 update was interrupted. The loader cannot identify the original package." :
-      "Replace "+this.identity+" with experimental MineSynth 0.2? Saved sounds may be lost.";
+      "Only resume if this exact MineSynth "+release.version+" update was interrupted. The loader cannot identify the original package." :
+      "Replace "+this.identity+" with experimental MineSynth "+release.version+"? Saved sounds may be lost.";
     if (!await ask(question,recovery?"Resume update":"Install firmware")) return false;
     await this.recheck();
     if (!recovery) {

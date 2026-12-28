@@ -14,8 +14,8 @@ for name, expected in build.SDK_SHA256.items():
 PY
 ./build-dock.sh
 python3 "$sdk/tools/build.py" --board fm1 --modules "$PWD/src/MineSynth" \
-    --name MineSynth --app-name MineSynth --identity FM-1_998 --release 0.2
-file=MineSynth-0.2.fwsc
+    --name MineSynth --app-name MineSynth --identity FM-1_998 --release 0.3
+file=MineSynth-0.3.fwsc
 python3 - "$sdk/build/$file" <<'PY'
 import sys
 import fm1_install as installer

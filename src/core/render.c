@@ -103,7 +103,7 @@ static void miner(Pixel *p, Scene s)
     float f=s.phase;
     float lift=f<.1f ? 0.f : f<.75f ? (f-.1f)/.65f :
                1.f-16.f*(f-.75f)*(f-.75f);
-    if (s.hits==HITS) lift=fminf(1.f, fmaxf(0.f, (f-.25f)*2.f));
+    if (s.hits==s.life) lift=fminf(1.f, fmaxf(0.f, (f-.25f)*2.f));
     if (!s.hits && f<.75f) lift=1.f;
     int x=57-(int)(lift*7), y=151-(int)(lift*6);
     box(p,35,168,14,14,BOOT);
@@ -129,7 +129,7 @@ static void miner(Pixel *p, Scene s)
     box(p,x+10,y-35,5,5,0xffff);
 
     int r=s.radius ? s.radius : 12;
-    if (s.hits<HITS && f>.75f) r-=3;
+    if (s.hits+1<s.life && f>.75f) r=rock_radius(s.hits+1,s.life);
 
     int tx=132-r/2, ty=182-r-r/2;
     /* Swing on an arc about the shoulder. Extend the arm as the
@@ -161,14 +161,14 @@ static void crew(Pixel *p,Scene s)
         int rows=(s.workers+1-i%2)/2;
         int y=126+(2*(i/2)-rows+1)*20;
         int x=120-83*side;
-        int winding=s.hits<HITS && s.hits%s.workers==i;
+        int winding=s.hits<s.life && s.hits%s.workers==i;
         int struck=s.hits && (s.hits-1)%s.workers==i;
         float contact=0.f;
         if (winding && s.phase>.5f) contact=2.f*s.phase-1.f;
         if (struck && s.phase<.5f) contact=1.f-2.f*s.phase;
         contact*=contact;
         int r=s.radius ? s.radius : 12;
-        if (winding && r>15) r-=3;
+        if (winding && s.hits+1<s.life) r=rock_radius(s.hits+1,s.life);
         int tx=120-side*(r-3), ty=126+(y-126)*r/150;
         int u=x+side*22+(int)((tx-x-side*22)*contact);
         int v=y-27+(int)((ty-y+27)*contact);
@@ -207,6 +207,15 @@ static void label(Pixel *p,int x,const char *name,Pixel color)
     }
 }
 
+static void digit(Pixel *p,int n,int x,int y)
+{
+    static const unsigned short digits[10]={
+        075557,026227,071747,071717,055711,074717,074757,071111,075757,075717
+    };
+    for (int i=0;i<15;i++) if (digits[n]&(1u<<(14-i)))
+        box(p,x+2*(i%3),y+2*(i/3),2,2,SUN);
+}
+
 void render(Pixel *p,Scene s,float speed)
 {
     cave(p);
@@ -217,13 +226,17 @@ void render(Pixel *p,Scene s,float speed)
     label(p,40,stone_names[s.preset],palette[s.preset][1]);
     for (int i=0;i<MAX_WORKERS;i++)
         box(p,111+i*10,197,7,8,i<s.workers ? GOLD : WALL);
-    for (int i=0;i<HITS;i++)
-        box(p,51+i*14,12,11,5,i<s.hits ? GOLD : WALL);
-    static const unsigned short digits[MAX_WORKERS]={
-        026227,071747,071717,055711,074717,074757,071111,075757
-    };
-    for (int i=0;i<15;i++) if (digits[s.workers-1]&(1u<<(14-i)))
-        box(p,194+2*(i%3),196+2*(i/3),2,2,SUN);
+    digit(p,s.workers,194,196);
+    box(p,0,6,SIDE,19,INK);
+    for (int i=0;i<s.life;i++) {
+        int start=i*156/s.life;
+        box(p,16+start,12,(i+1)*156/s.life-start-2,6,i<s.hits ? GOLD : WALL);
+    }
+    digit(p,s.hits/10,182,10);
+    digit(p,s.hits%10,190,10);
+    line(p,199,19,203,10,1,ICE);
+    digit(p,s.life/10,207,10);
+    digit(p,s.life%10,215,10);
     box(p,40,224,161,2,WALL);
     for (int i=-4;i<=4;i++) box(p,120+i*20,222,1,6,EDGE);
     box(p,118+(int)(speed*20.f),220,5,10,speed<0 ? TEAL : GOLD);

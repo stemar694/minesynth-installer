@@ -17,8 +17,12 @@ source = page.read_text()
 StaticPage().feed(source)
 if "url(" in source.split("</style>")[0] or 'id="diagnostics"' not in source:
     raise ValueError("Expected the standalone diagnostics page")
-payload = base64.b64decode(re.search('octet-stream">([^<]+)',source)[1],validate=True)
-release = json.loads(Path("installer/release.json").read_text())
-if hashlib.sha256(payload).hexdigest() != release["sha256"]:
-    raise ValueError("Wrong firmware")
-print("Pages contains one self-contained installer with the expected firmware.")
+packages = re.findall('octet-stream">([^<]+)',source)
+releases = json.loads(Path("installer/release.json").read_text())
+assert len(packages) == len(releases) == 3
+for i, (data, release) in enumerate(zip(packages, releases)):
+    payload = base64.b64decode(data,validate=True)
+    assert f'<option value="{i}">{release["version"]} · ' in source
+    if hashlib.sha256(payload).hexdigest() != release["sha256"]:
+        raise ValueError("Wrong firmware")
+print("All three firmware packages verified.")

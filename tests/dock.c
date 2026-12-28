@@ -40,6 +40,14 @@ int main(void)
     hb_module.ui(HB_EV_ENC|HB_ENC_KNOB3,-20);
     hb_module.ui(HB_EV_ENC|HB_ENC_KNOB4,-20);
     assert(workers==1 && preset==0);
+    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB1,80);
+    hb_module.ui(HB_EV_ENC|HB_ENC_ALGORITHM,-100);
+    note(0,69,100);
+    note(0,69,0);
+    int32_t audio_block[64]={0};
+    hb_module.render(audio_block,32);
+    assert(engine.life==1 && engine.pos==TICKS && engine.hits==21);
+    assert(audio_block[2]!=0);
     hb_module.release();
     return 0;
 }
