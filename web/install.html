@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>MineSynth · FM-1 installer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0d1620;color:#e3edf4;font:16px/1.5 system-ui,sans-serif}
+main{width:min(92%,580px);margin:4vh auto;padding-bottom:env(safe-area-inset-bottom)}header{display:flex;align-items:center;gap:20px}
+h1{font-size:38px;letter-spacing:-1.6px;margin:0}small{color:#7ee5d5;font:14px monospace}
+section{margin:22px 0;background:#182634;padding:24px;border:1px solid #334759;border-radius:16px}
+strong{color:#ffcb6b}p{margin:8px 0 16px}output{display:block;color:#9be7e2;overflow-wrap:anywhere}
+button{color:#101820;border:none;background:#76e4cf;font:inherit;font-weight:650;padding:13px 20px;border-radius:7px;cursor:pointer}
+#install{background:#ffcb6b}button:disabled{opacity:.36;cursor:default}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}footer,details{font-size:13px;color:#a6bbc9}
+pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer}hr{border:0;border-top:1px solid #334759;margin:20px 0}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+header svg{flex-shrink:0}button{min-height:48px;touch-action:manipulation}
+button:focus-visible,summary:focus-visible{outline:3px solid white;outline-offset:3px}
+nav button{flex:1 1 100%}button.secondary{color:#bcd3de;background:#253b4b}
+#device{font:14px monospace;color:#e3edf4;overflow-wrap:anywhere}
+#power{color:#ffcb6b;font-size:14px}#power:empty,#device:empty{display:none}
+dialog{background:#182634;color:inherit;width:min(92%,460px);border:1px solid #7ee5d5;border-radius:16px;padding:22px}
+dialog::backdrop{background:#071019dc}#approve{background:#ffcb6b}
+details{margin-top:16px}summary{padding:10px 0}output{min-height:3em}
+#steps{display:flex;gap:4px;padding:0;list-style:none}#steps li{background:#334759;flex:1;height:5px;border-radius:4px}
+#steps li.active{background:#76e4cf}[hidden]{display:none!important}
+@media(min-width:500px){nav button{flex:1 1 auto}}
+@media(max-width:400px){h1{font-size:30px}small{font-size:11px}header{gap:10px}section{padding:16px}}
+#diagnostics{border-top:1px solid #334759;font-size:14px}
+#diagnostics summary{color:#9be7e2;min-height:48px;line-height:28px}
+#diagnostics dl{margin:0;display:grid;grid-template-columns: minmax(0,2fr) minmax(0,3fr);gap:8px}
+#diagnostics dd{margin:0;overflow-wrap:anywhere;color:#e3edf4}
+#diagnostics #diag-error{color:#ffcb6b}
+#diag-log{background:#0d1620;border-radius:8px;padding:12px;max-height:min(34vh,300px);overflow:auto;font:12px/1.6 monospace;user-select:text}
+#diagnostics nav{margin:8px 0}#diagnostics button{flex:1;padding:10px 6px}
+#diag-feedback{color:#9be7e2}
+</style>
+<main>
+<header><svg width="66" height="66" viewBox="0 0 16 16" aria-hidden="true">
+<path fill="#54cbbf" d="M1 7h2V5h2V3h6v2h2v2h2v6h-2v2H3v-2H1z"/>
+<path fill="#adeeee" d="M1 7h2V5h2V3h6v2H8v2H5v2H1z"/>
+<path fill="#27728a" d="M5 15v-2h4v-2h2V7h4v6h-2v2z"/>
+<path fill="#ffcb6b" d="M13 0h1v2h2v1h-2v2h-1V3h-2V2h2z"/></svg>
+<div><small>M-VAVE FM-1 / FIRMWARE 0.2</small><h1>MineSynth</h1></div></header>
+<section>
+<strong>Experimental firmware</strong>
+<p>This update replaces your FM-1 firmware and may affect saved sounds. Back up anything you need first. This build has not been tested on hardware.</p>
+<p>Connect one standalone FM-1 with a USB data cable. On Android, open this page in Chrome and use a USB-C data cable or USB host adapter. Close other MIDI apps. Allow MIDI access when prompted.</p>
+<hr>
+<p id="device"></p>
+<ol id="steps" aria-hidden="true" hidden><li></li><li></li><li></li><li></li><li></li></ol>
+<output id="status" role="status">Checking the embedded firmware…</output>
+<div id="power"></div>
+<nav><button id="connect" disabled>Connect FM-1</button><button id="install" disabled>Install MineSynth</button></nav>
+<nav id="presets" hidden><button class="secondary" id="backup">Save presets</button>
+<button class="secondary" id="restore">Restore presets</button></nav>
+<input id="file" type="file" accept=".hbk" hidden>
+<details id="diagnostics">
+<summary>MIDI diagnostics</summary>
+<dl>
+<dt>Secure context</dt><dd id="diag-secure"></dd>
+<dt>Web MIDI</dt><dd id="diag-api"></dd>
+<dt>Permission</dt><dd id="diag-permission"></dd>
+<dt>SysEx</dt><dd id="diag-sysex"></dd>
+<dt>Inputs</dt><dd id="diag-inputs">Awaiting access</dd>
+<dt>Outputs</dt><dd id="diag-outputs">Awaiting access</dd>
+<dt>Last error</dt><dd id="diag-error">None</dd>
+</dl>
+<p>Recent USB events and selected MIDI traffic in hex (UTC). Logs stay on this device. Review before sharing, especially preset data.</p>
+<pre id="diag-log" tabindex="0" aria-label="Recent MIDI messages">No events yet.</pre>
+<nav><button class="secondary" id="diag-clear">Clear log</button><button class="secondary" id="diag-copy">Copy log</button></nav>
+<div id="diag-feedback" role="status"></div>
+</details>
+<details><summary>Backups and recovery</summary>
+This protocol cannot export the installed firmware. On compatible Dock devices, save preset banks as an .hbk file. Restore replaces matching banks and checks them afterwards. It does not roll back firmware.
+If interrupted, keep the unit powered. Only resume a known interruption of this same package.</details>
+</section>
+<dialog id="review" aria-labelledby="question">
+<strong id="question"></strong><p>Keep this page open and the USB cable connected.</p>
+<nav><button class="secondary" id="cancel" autofocus>Cancel</button><button id="approve">Continue</button></nav>
+</dialog>
+<p>Keep the screen awake and this page in front until verification finishes. Turn down the volume first.</p>
+<footer>Knob 1 · Speed and direction &nbsp; / &nbsp; Knob 2 · Pitch<br>Knob 3 · Workers &nbsp; / &nbsp; Knob 4 · Stone
+<details><summary>Package and licenses</summary><pre>FM-1_998
+SHA-256 @HASH@
+Updater from joakimeriksson/fm1-dock, based on Felucca
+GPL-3.0-only · See source for copyright notices
+@LICENSE@</pre></details></footer>
+</main>
+<script id="firmware" type="application/octet-stream">@DATA@</script>
+<script>@JS@</script>
+</html>

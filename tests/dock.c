@@ -1,0 +1,45 @@
+#include <assert.h>
+#include "../src/MineSynth/module.c"
+
+static unsigned frames;
+static uint32_t ms(void) { return 100; }
+static void blit(int32_t x,int32_t y,int32_t w,int32_t h,const uint16_t *px)
+{
+    assert(!x && !y && w==240 && h==240 && px[0]==0x8510);
+    frames++;
+}
+
+int main(void)
+{
+    hb_host_t h={.ms=ms,.blit=blit};
+    assert(hb_module.init(&h)==0);
+    hb_module.draw(1);
+    assert(frames==1);
+    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB2,25);
+    assert(pitch==200);
+    for (int dir=1;dir>=-1;dir-=2) {
+        hb_module.ui(HB_EV_ENC|HB_ENC_KNOB1,dir*200);
+        assert(speed==80*dir);
+        int peak=0;
+        for (int i=0;i<RATE*11/4;i+=25) {
+            int32_t buf[50]={0};
+            hb_module.render(buf,25);
+            for (int j=0;j<50;j+=2) {
+                assert(buf[j]==buf[j+1] && buf[j]>-24000 && buf[j]<24000);
+                if (buf[j]>peak) peak=buf[j];
+            }
+        }
+        assert(peak>2000 && engine.pos==0);
+        assert(engine.hits==(dir==1 ? 10 : 20));
+    }
+    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB3,20);
+    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB4,20);
+    assert(workers==8 && preset==STONES-1);
+    hb_module.draw(1);
+    assert(frames==2);
+    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB3,-20);
+    hb_module.ui(HB_EV_ENC|HB_ENC_KNOB4,-20);
+    assert(workers==1 && preset==0);
+    hb_module.release();
+    return 0;
+}

@@ -1,0 +1,69 @@
+name: MineSynth installer
+on:
+  push:
+  workflow_dispatch:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    outputs:
+      digest: ${{ steps.site.outputs.digest }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: joakimeriksson/fm1-dock
+          ref: f3c45e82b2a9b1ee9456b381b9f5246a480d0b5c
+          path: build/sdk
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-audit --no-fund --prefix build/tools esbuild@0.25.0 typescript@5.0.4
+      - run: |
+          export ESBUILD="$PWD/build/tools/node_modules/.bin/esbuild"
+          build/tools/node_modules/.bin/tsc -p installer
+          python3 build-web.py
+          python3 tests/web.py
+          python3 tests/pages.py
+      - id: site
+        run: echo "digest=$(sha256sum build/pages/index.html | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+      - if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: build/pages
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish static installer
+        id: deploy
+        uses: actions/deploy-pages@v4
+      - name: Verify the public HTTPS response
+        env:
+          SITE: ${{ steps.deploy.outputs.page_url }}
+          DIGEST: ${{ needs.check.outputs.digest }}
+        run: |
+          for attempt in {1..12}; do
+            if curl -fsSL --proto '=https' --proto-redir '=https' --max-time 15 "$SITE" -o "$RUNNER_TEMP/index.html" &&
+               echo "$DIGEST  $RUNNER_TEMP/index.html" | sha256sum --check; then
+              echo "Verified $SITE" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
