@@ -16,6 +16,7 @@ typedef struct {
     Roll roll;
     Sequence seq;
     uint8_t tools[MAX_WORKERS];
+    volatile uint8_t xp[MAX_WORKERS];
     int pos, age, direction, life, manual_age;
     KeyVoice voices[KEY_VOICES];
     unsigned next_voice;
@@ -23,6 +24,7 @@ typedef struct {
     float phase, overtone, step, body, ring, grit, decay, dust;
     float ratio, tail, rebound, scrape, low;
 } Engine;
+void reward(Engine *e,int hit,int workers);
 void set_life(Engine *e,int life);
 float key_step(int key);
 int advance_pick(Engine *e,int speed);

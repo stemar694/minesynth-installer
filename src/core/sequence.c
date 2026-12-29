@@ -2,8 +2,8 @@
 
 static int valid(const Bank *b)
 {
-    if (b->format!=1 || b->slot>=SLOTS) return 0;
-    for (int i=0;i<MAX_WORKERS;i++) if (b->tool[i]>=TOOLS) return 0;
+    if (b->format!=2 || b->slot>=SLOTS || b->biome>=BIOMES || b->hall>8) return 0;
+    for (int i=0;i<MAX_WORKERS;i++) if (b->xp[i]>MAX_XP || b->tool[i]>=3+level(b->xp[i])) return 0;
     for (int i=0;i<SLOTS;i++) {
         const Pattern *p=&b->patterns[i];
         if (!p->length || p->length>STEPS || p->grit>8 || p->decay>8 || p->depth>8) return 0;
@@ -14,8 +14,14 @@ static int valid(const Bank *b)
 
 void open_bank(Editor *ed,int loaded)
 {
+    if (loaded && ed->bank.format==1) {
+        ed->bank.format=2;
+        for (int i=0;i<MAX_WORKERS;i++) ed->bank.xp[i]=0;
+        ed->bank.biome=0;
+        ed->bank.hall=2;
+    }
     if (!loaded || !valid(&ed->bank)) {
-        ed->bank=(Bank){.format=1};
+        ed->bank=(Bank){.format=2,.hall=2};
         for (int i=0;i<SLOTS;i++) {
             Pattern *p=&ed->bank.patterns[i];
             p->length=STEPS;
@@ -24,6 +30,8 @@ void open_bank(Editor *ed,int loaded)
         }
     }
     ed->panel=(Panel){.slot=ed->bank.slot};
+    ed->panel.patch.biome=ed->bank.biome;
+    ed->panel.patch.hall=ed->bank.hall;
     ed->panel.patch.pattern=ed->bank.patterns[ed->bank.slot];
 }
 
@@ -39,6 +47,13 @@ void edit_pattern(Editor *ed,int control,int delta)
     if (control==PLAY) {
         u->patch.enabled=!u->patch.enabled;
         u->patch.revision++;
+        return;
+    }
+    if (u->page==WORLD) {
+        if (control==CURSOR)
+            ed->bank.biome=u->patch.biome=(u->patch.biome+BIOMES+delta%BIOMES)%BIOMES;
+        if (control==VALUE) ed->bank.hall=u->patch.hall=adjust(u->patch.hall,delta,0,8);
+        u->saved=0;
         return;
     }
     if (control==CURSOR) {

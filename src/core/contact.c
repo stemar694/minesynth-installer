@@ -8,7 +8,11 @@ static const Head heads[TOOLS]={
     {2170, 3781, 154, 87, 9300},   /* hard steel point */
     { 109,  359,  62,105, 5300},   /* weight and handle */
     { 492, 1439, 133,137,10500},   /* chopping edge */
-    {1279, 2917,  21, 14, 3900}    /* sustained blade */
+    {1279, 2917,  21, 14, 3900},   /* sustained blade */
+    {3437, 5971, 202,121, 7200},   /* narrow chisel */
+    {  72,  191,  38, 63, 7300},   /* deep maul */
+    { 684, 2213,  95,102, 9700},   /* ratcheting drill */
+    { 832,  838,  14, 15, 2900}    /* beating tuning fork */
 };
 
 void start_contact(Contact *c,int tool,uint32_t seed)
@@ -39,13 +43,17 @@ int16_t contact_frame(Contact *c)
         c->grit+=h->roughness/2;
         c->metal+=2600;
     }
+    if (c->tool==DRILL && i<4800 && i%521==480) {
+        c->grit=7200;
+        c->metal=3900;
+    }
     if (i==672 || i==1935 || i==3722 || i==5821 || i==9019)
         c->chip=4800-i/2;
     int bend=c->tool==HAMMER && i<900 ? (900-i)/12 : 0;
     int y=mode(&c->p,h->fundamental+bend,c->metal)
          +mode(&c->q,h->partial,c->body);
     int brittle=n-c->low;
-    int crack=c->tool==HAMMER ? c->low*2 : brittle;
+    int crack=(c->tool==HAMMER || c->tool==MAUL) ? c->low*2 : brittle;
     y+=(crack*c->grit+brittle*c->chip)/32768;
     if (c->tool==AXE && i<2600)
         y+=c->low*(2600-i)/6500;

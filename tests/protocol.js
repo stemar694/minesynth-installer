@@ -2,7 +2,7 @@ const assert=require("assert");
 const fs=require("fs");
 const {FakeFM1,FakeDock,logicalImage}=require("../build/mock.cjs");
 const {Controller,release,transfer}=require("../build/protocol.cjs");
-const raw=new Uint8Array(fs.readFileSync("build/MineSynth-0.6.fwsc"));
+const raw=new Uint8Array(fs.readFileSync("build/MineSynth-0.7.fwsc"));
 const digest=require("crypto").createHash("sha256").update(raw).digest("hex");
 assert.strictEqual(release.sha256,digest);
 if (!global.crypto) global.crypto={subtle:{digest:async(_,b)=>require("crypto").createHash("sha256").update(b).digest()}};
@@ -23,7 +23,7 @@ const midi={
   ports.push(ports[0]);
   await assert.rejects(ctl.connect(),/Multiple/);
   ports.pop();
-  dock.info={version:"0.6",build:"mock"};
+  dock.info={version:"0.7",build:"mock"};
   await assert.rejects(ctl.connect(),/board/);
   dock.info=null;
   await ctl.connect();

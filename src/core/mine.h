@@ -6,9 +6,11 @@ typedef struct {
     float time, speed;
 } Clock;
 #include "sequence.h"
-enum { PICKAXE, HAMMER, AXE, SWORD, TOOLS };
+enum { PICKAXE, HAMMER, AXE, SWORD, CHISEL, MAUL, DRILL, FORK, TOOLS };
 typedef struct {
-    uint8_t open, selected, tool[MAX_WORKERS];
+    uint8_t open, selected, tool[MAX_WORKERS], xp[MAX_WORKERS];
+    uint8_t promoted;
+    uint32_t notice_at;
 } Gear;
 typedef struct {
     const char *name;
@@ -16,6 +18,12 @@ typedef struct {
     float base, ratio, decay, tail, noise, rebound, mode;
     uint16_t color[4];
 } Material;
+enum { BIOMES=6, MAX_XP=80 };
+extern const char *const biome_names[BIOMES];
+extern const uint8_t hall_decay[BIOMES];
+extern const uint8_t milestones[5];
+int level(int xp);
+void progress(Gear *g,const volatile uint8_t *xp,uint32_t now);
 extern const Material rock[STONES];
 extern const char *const tool_names[TOOLS];
 void equip(Gear *gear,int workers,int move,int change);

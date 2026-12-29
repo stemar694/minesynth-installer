@@ -4,7 +4,7 @@
 #include "../src/MineSynth/module.c"
 
 static Bank stored;
-static int fail_save;
+static int fail_save, legacy;
 static int save(const void *src,uint32_t n)
 {
     assert(n==sizeof stored);
@@ -14,7 +14,8 @@ static int save(const void *src,uint32_t n)
 }
 static int load(void *dst,uint32_t n)
 {
-    assert(n==sizeof stored);
+    if (legacy && n!=LEGACY_SIZE) return -1;
+    assert(n==(legacy ? LEGACY_SIZE : sizeof stored));
     memcpy(dst,&stored,n);
     return 0;
 }
@@ -22,7 +23,7 @@ static unsigned frames;
 static uint32_t ms(void) { return 100; }
 static void blit(int32_t x,int32_t y,int32_t w,int32_t h,const uint16_t *px)
 {
-    assert(!x && !y && w==240 && h==240 && px[0]==0x8510);
+    assert(!x && !y && w==240 && h==240 && px[0]==(editor.panel.patch.biome==5 ? 0xca08 : 0x8510));
     frames++;
 }
 
@@ -119,8 +120,8 @@ int main(void)
     workers=8;
     ui(HB_EV_BTN_DOWN|HB_BTN_EDIT,0);
     for (int i=0;i<8;i++) {
-        ui(HB_EV_ENC|HB_ENC_PRESETS,i%TOOLS);
-        assert(gear.selected==i && loadout[i]==i%TOOLS);
+        ui(HB_EV_ENC|HB_ENC_PRESETS,i%4);
+        assert(gear.selected==i && loadout[i]==i%4);
         hb_module.draw(1);
         ui(HB_EV_ENC|HB_ENC_SELECT,1);
     }
@@ -158,13 +159,18 @@ int main(void)
     ui(HB_EV_ENC|HB_ENC_SELECT,5);
     ui(HB_EV_BTN_DOWN|HB_BTN_ENV,0);
     ui(HB_EV_ENC|HB_ENC_SELECT,-1);
+    ui(HB_EV_BTN_DOWN|HB_BTN_GLO,0);
+    ui(HB_EV_ENC|HB_ENC_SELECT,-1);
+    ui(HB_EV_ENC|HB_ENC_PRESETS,9);
+    assert(editor.panel.page==WORLD && editor.panel.patch.biome==5 && editor.panel.patch.hall==8);
     ui(HB_EV_BTN_DOWN|HB_BTN_SAVE,0);
-    assert(editor.panel.saved==1);
+    assert(editor.panel.saved==1 && stored.xp[0]==MAX_XP);
     fail_save=1;
     ui(HB_EV_BTN_DOWN|HB_BTN_SAVE,0);
     assert(editor.panel.saved==-1);
     memset(&editor,0,sizeof editor);
     init(&h);
+    assert(engine.xp[0]==MAX_XP && editor.bank.biome==5 && editor.bank.hall==8);
     assert(editor.panel.slot==1 && stored.tool[7]==SWORD);
     assert(editor.panel.patch.pattern.grit==7 && editor.panel.patch.pattern.depth==5);
     assert(editor.panel.patch.pattern.decay==3);
@@ -190,6 +196,11 @@ int main(void)
         hb_module.draw(1);
     }
     assert(!roll_age && engine.hits==hits && engine.pos==pos);
+    legacy=1;
+    stored.format=1;
+    init(&h);
+    assert(editor.bank.format==2 && !engine.xp[0] && editor.bank.tool[7]==SWORD);
+    assert(editor.bank.patterns[0].stone[0]==31);
     hb_module.release();
     return 0;
 }

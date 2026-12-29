@@ -16,6 +16,13 @@ static float tone(const Material *m,float hit,int pitch)
 
 static int lifespan(const Engine *e) { return e->life ? e->life : HITS; }
 
+void reward(Engine *e,int hit,int workers)
+{
+    int worker=(hit-1)%workers;
+    int total=e->xp[worker]+(hit==lifespan(e) ? 4 : 1);
+    e->xp[worker]=total>MAX_XP ? MAX_XP : total;
+}
+
 void set_life(Engine *e,int life)
 {
     life=life<1 ? 1 : life>MAX_LIFE ? MAX_LIFE : life;
@@ -96,6 +103,7 @@ void pick(Engine *e,int key,int velocity,int preset,int speed,int workers)
     if (velocity<=0 || velocity>127 || key<0 || key>127) return;
     int life=lifespan(e);
     int hit=advance_pick(e,speed);
+    reward(e,hit,workers);
     preset=sequence_hit(&e->seq,preset,0);
     const Material *m=&rock[preset];
     KeyVoice *v=&e->voices[e->next_voice++%KEY_VOICES];
@@ -165,6 +173,7 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
         return (int16_t)(y*t*t*24000.f);
     }
     if (impact) {
+        reward(e,hit,workers);
         int tool=e->tools[(hit-1)%workers];
         float level=accent(&e->seq)*(1.f/64.f);
         strike(e,preset,hit==life,level,tool);

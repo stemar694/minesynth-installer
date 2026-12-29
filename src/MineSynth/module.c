@@ -41,7 +41,11 @@ static void note(uint32_t channel,uint32_t key,uint32_t velocity)
 static int init(const hb_host_t *h)
 {
     host=h;
-    open_bank(&editor,h->bank_load && !h->bank_load(&editor.bank,sizeof editor.bank));
+    int loaded=h->bank_load && !h->bank_load(&editor.bank,sizeof editor.bank);
+    if (!loaded && h->bank_load)
+        loaded=!h->bank_load(&editor.bank,LEGACY_SIZE) && editor.bank.format==1;
+    open_bank(&editor,loaded);
+    for (int i=0;i<MAX_WORKERS;i++) gear.xp[i]=engine.xp[i]=editor.bank.xp[i];
     for (int i=0;i<MAX_WORKERS;i++) loadout[i]=gear.tool[i]=editor.bank.tool[i];
     publish_patch();
     prepare_audio();
@@ -57,6 +61,8 @@ static void audio(int32_t *out,uint32_t frames)
     }
     set_life(&engine,life);
     sync_patch(&engine.seq,patches[active_patch]);
+    wet=engine.seq.patch.hall;
+    feedback=hall_decay[engine.seq.patch.biome];
     int delta=s*count, l=engine.life;
     if (s && (s<0 ? -1 : 1)!=engine.direction) {
         engine.direction=s<0 ? -1 : 1;
@@ -68,6 +74,7 @@ static void audio(int32_t *out,uint32_t frames)
         unsigned event=notes[tail];
         tail=(tail+1)%QUEUE_SIZE;
         int hit=advance_pick(&engine,s);
+        reward(&engine,hit,count);
         int material=sequence_hit(&engine.seq,stone,0);
         trigger(slot++%KEY_VOICES,increments[stone_key(event>>8,material)],
                 event&255,material,hit,loadout[(hit-1)%count]);
@@ -87,6 +94,7 @@ static void audio(int32_t *out,uint32_t frames)
             engine.manual_age=0;
             if (struck) {
                 engine.hits++;
+                if (delta>0) reward(&engine,struck,count);
                 int material=sequence_hit(&engine.seq,stone,delta<0);
                 if (delta>0) trigger(AUTO,rock_step(struck,material,p),112,material,
                                      struck,loadout[(struck-1)%count]);
@@ -136,14 +144,17 @@ static void ui(uint32_t ev,int32_t delta)
     Panel *u=&editor.panel;
     if (HB_EV_KIND(ev)==HB_EV_BTN_DOWN) {
         unsigned id=HB_EV_ID(ev);
-        int page=id==HB_BTN_SEQ ? SEQ : id==HB_BTN_FX ? FX :
+        int page=id==HB_BTN_GLO ? WORLD : id==HB_BTN_SEQ ? SEQ : id==HB_BTN_FX ? FX :
                  id==HB_BTN_ENV ? ENV : id==HB_BTN_LFO ? LFO : 0;
         if (page) { gear.open=0; u->page=u->page==page ? 0 : page; }
         if (id==HB_BTN_EDIT) { gear.open=!gear.open; u->page=0; }
         if (id==HB_BTN_ARP) { gear.open=u->page=0; roll_request=1; }
         if (id==HB_BTN_PLAY) edit_pattern(&editor,PLAY,0);
         if (id==HB_BTN_SAVE) {
-            for (int i=0;i<MAX_WORKERS;i++) editor.bank.tool[i]=gear.tool[i];
+            for (int i=0;i<MAX_WORKERS;i++) {
+                editor.bank.tool[i]=gear.tool[i];
+                editor.bank.xp[i]=engine.xp[i];
+            }
             u->saved=host->bank_save && !host->bank_save(&editor.bank,sizeof editor.bank) ? 1 : -1;
             saved_at=host->ms();
         }
@@ -153,6 +164,11 @@ static void ui(uint32_t ev,int32_t delta)
     if (HB_EV_KIND(ev)!=HB_EV_ENC) return;
     if (u->page) {
         unsigned id=HB_EV_ID(ev);
+        if (u->page==WORLD && (id==HB_ENC_SELECT || id==HB_ENC_PRESETS)) {
+            edit_pattern(&editor,id==HB_ENC_SELECT ? CURSOR : VALUE,delta);
+            publish_patch();
+            return;
+        }
         int control=id==HB_ENC_PRESETS ? SLOT :
             id==HB_ENC_SELECT ? (u->page==SEQ ? CURSOR : VALUE) :
             id==HB_ENC_ALGORITHM && u->page==SEQ ? LENGTH :
@@ -164,6 +180,7 @@ static void ui(uint32_t ev,int32_t delta)
         }
     }
     if (gear.open) {
+        progress(&gear,engine.xp,host->ms());
         if (HB_EV_ID(ev)==HB_ENC_SELECT) equip(&gear,workers,delta,0);
         if (HB_EV_ID(ev)==HB_ENC_PRESETS) {
             equip(&gear,workers,0,delta);
@@ -190,6 +207,7 @@ static void draw(uint32_t full)
     Scene scene=engine_scene(playhead%((l+1)*TICKS),l,manual_age);
     scene.workers=workers;
     scene.preset=preset;
+    progress(&gear,engine.xp,now);
     scene.gear=gear;
     scene.roll=roll_age;
     if (now-saved_at>2000) editor.panel.saved=0;

@@ -56,6 +56,72 @@ static void cave(Canvas p)
         box(p,i*53%240,187+i*17%28,3+i%9,3,i%4 ? FAR : WALL);
 }
 
+/* Backdrop motion follows the stone clock, including reverse and pause. */
+static void landscape(Canvas p,Scene s)
+{
+    int b=s.panel.patch.biome;
+    if (!b) { cave(p); return; }
+    static const Pixel colors[BIOMES][5]={
+        {FAR,WALL,EDGE,TEAL,ICE},
+        {0x112d,0x1af1,0x3538,0x751f,0xdfff},
+        {0x2908,0x590b,0x91aa,0xfbc2,0xff07},
+        {0x0927,0x11a8,0x1aea,0x5d69,0xbfae},
+        {0x202a,0x38ae,0x6216,0xb337,0xf5df},
+        {0x0806,0x08ca,0x0930,0x03f1,0x66ff}
+    };
+    const Pixel *c=colors[b];
+    int tick=(int)((s.hits+s.phase)*32);
+    box(p,0,0,240,240,c[0]);
+    for (int i=0;i<30;i++) {
+        int x=i*8,d=abs(120-x);
+        int roof=30+d*d/270+(i*19%14);
+        int floor=172-d/4-i*7%25;
+        box(p,x,0,8,roof,c[1]);
+        box(p,x,floor,8,192-floor,c[1]);
+        if (b==1) {
+            int h=6+(i*17)%30;
+            for (int j=0;j<h;j+=3) {
+                int w=1+(h-j)*4/h;
+                box(p,x+4-w,roof+j-3,2*w,3,c[2]);
+                box(p,x+4-w,roof+j-3,1,3,c[4]);
+            }
+        } else if (b==2 && (i==2 || i==22 || i==27)) {
+            box(p,x,roof,7,183-roof,c[2]);
+            box(p,x+1,roof,4,183-roof,c[3]);
+            for (int j=0;j<4;j++)
+                box(p,x+2,roof+(tick+i+j*19)%(171-roof),2,8,c[4]);
+        } else if (b==3) {
+            int h=10+i*31%49;
+            box(p,x,roof,2,h,c[2]);
+            for (int j=4;j<h;j+=8)
+                box(p,x+(j%16==4 ? 1 : -4),roof+j,5,4,c[3]);
+            box(p,x,floor,8,3,c[2]);
+        } else if (b==4 && i%3==0) {
+            int h=28+i*43%57;
+            for (int j=0;j<h;j+=2) {
+                int w=j<10 ? j : 10;
+                int u=x+(h-j)/4;
+                box(p,u-w,183-h+j,2*w,2,c[2]);
+                box(p,u-w,183-h+j,w,2,c[3]);
+                if (j<20) box(p,u-w,183-h+j,2,2,c[4]);
+            }
+        } else if (b==5 && i%5==1) {
+            int y=54+(i*17)%85+(int)(5*sinf(.10f*tick+i));
+            box(p,x-7,y,16,6,c[2]);
+            box(p,x-4,y-4,10,5,c[3]);
+            box(p,x-2,y-3,3,2,c[4]);
+            for (int j=0;j<3;j++)
+                line(p,x-5+j*5,y+6,x-5+j*5+(tick/6+j)%5-2,y+14+j,1,c[3]);
+        }
+    }
+    for (int i=0;i<34;i++) {
+        int y=(i*37+tick)%155;
+        box(p,(i*71+tick/5)%240,26+(b==1 ? y : 154-y),2,2,c[i%4 ? 3 : 4]);
+    }
+    box(p,0,182,240,8,c[2]);
+    for (int i=0;i<15;i++) box(p,i*16,182,14,2,c[3]);
+}
+
 static void stone(Canvas p,Scene s)
 {
     int r=s.radius, x=s.workers==1 ? 132 : 120, y=s.workers==1 ? 182-r : 126;
@@ -128,6 +194,28 @@ static Canvas shaft(Canvas p,Scene s,int i,int x,int floor,int w,int depth)
 static void tool_head(Canvas p,int tool,int hx,int hy,int u,int v,int a,int b,int w)
 {
     switch (tool) {
+    case CHISEL:
+        line(p,u+b,v-a,u,v,2*w,ICE);
+        line(p,u-a,v-b,u+a,v+b,w,GOLD);
+        break;
+    case MAUL:
+        line(p,u-a,v-b,u+a,v+b,4*w,EDGE);
+        line(p,u-a,v-b-w,u+a,v+b-w,2*w,0xca1e);
+        box(p,u-w,v-w,2*w,2*w,0xffff);
+        break;
+    case DRILL:
+        line(p,hx,hy,u,v,2*w,GOLD);
+        for (int j=1;j<=3;j++) {
+            int x=hx+(u-hx)*j/4,y=hy+(v-hy)*j/4;
+            line(p,x-a/2,y-b/2,x+a/2,y+b/2,w,BOOT);
+        }
+        box(p,u-w,v-w,2*w,2*w,ICE);
+        break;
+    case FORK:
+        line(p,u+b-a,v-a-b,u+b+a,v-a+b,w,TEAL);
+        for (int j=-1;j<=1;j+=2)
+            line(p,u+b+j*a,v-a+j*b,u-b+j*a,v+a+j*b,w,0xfe9f);
+        break;
     case HAMMER:
         line(p,u-a,v-b,u+a,v+b,3*w,BOOT);
         line(p,u-a,v-b-w,u+a,v+b-w,2*w,GOLD);
@@ -286,28 +374,59 @@ static void digit(Canvas p,int n,int x,int y)
 static void equipment(Canvas p,Scene s)
 {
     int worker=s.gear.selected, tool=s.gear.tool[worker];
-    box(p,7,30,226,155,EDGE);
-    box(p,9,32,222,151,INK);
-    label(p,21,41,"WORKER",ICE);
-    digit(p,worker+1,77,41);
-    label(p,160,41,"GEAR",GOLD);
+    int xp=s.gear.xp[worker], lv=level(xp);
+    box(p,7,28,226,160,EDGE);
+    box(p,9,30,222,156,INK);
+    label(p,16,36,"WORKER",ICE);
+    digit(p,worker+1,69,36);
+    label(p,92,36,"LV",ICE);
+    digit(p,lv,111,36);
+    label(p,135,36,"XP",ICE);
+    digit(p,xp/10,155,36);
+    digit(p,xp%10,163,36);
+    if (lv<5) {
+        line(p,173,46,177,36,1,ICE);
+        digit(p,milestones[lv]/10,182,36);
+        digit(p,milestones[lv]%10,190,36);
+    } else label(p,182,36,"MAX",GOLD);
+    box(p,16,50,207,3,WALL);
+    int fill=lv==5 ? 207 : (xp-milestones[lv-1])*207/(milestones[lv]-milestones[lv-1]);
+    box(p,16,50,fill,3,TEAL);
     for (int i=0;i<MAX_WORKERS;i++) {
-        int x=20+i*25;
-        box(p,x,58,22,18,i==worker ? RUST : WALL);
-        if (i<s.workers) digit(p,i+1,x+8,62);
-        else box(p,x+8,66,6,2,EDGE);
+        int x=17+i*26;
+        box(p,x,58,22,17,i==worker ? RUST : WALL);
+        if (i<s.workers) digit(p,i+1,x+8,61);
+        else box(p,x+8,65,6,2,EDGE);
     }
     for (int i=0;i<TOOLS;i++) {
-        int x=19+i*51;
-        box(p,x,85,48,44,tool==i ? GOLD : EDGE);
-        box(p,x+2,87,44,40,tool==i ? BLUE : FAR);
-        line(p,x+11,119,x+32,97,5,BOOT);
-        line(p,x+11,119,x+32,97,2,SKIN);
-        tool_head(p,i,x+17,113,x+32,97,7,7,3);
+        int x=17+(i%4)*52,y=80+i/4*33;
+        box(p,x,y,49,31,tool==i ? GOLD : EDGE);
+        box(p,x+2,y+2,45,27,tool==i ? BLUE : FAR);
+        if (i>=3+lv) {
+            box(p,x+9,y+8,8,8,EDGE);
+            box(p,x+11,y+10,4,6,FAR);
+            box(p,x+7,y+14,12,9,EDGE);
+            label(p,x+25,y+11,"L",ICE);
+            digit(p,i-2,x+34,y+11);
+        } else {
+            line(p,x+14,y+24,x+31,y+10,4,BOOT);
+            line(p,x+14,y+24,x+31,y+10,2,SKIN);
+            tool_head(p,i,x+17,y+21,x+31,y+10,5,5,2);
+        }
     }
-    label(p,120-4*(int)strlen(tool_names[tool]),137,tool_names[tool],SUN);
-    if (s.gear.open==2) label(p,25,162,"ARROWS CHANGE  TAB EXIT",ICE);
-    else label(p,18,162,"SELECT  PRESETS  EDIT OUT",ICE);
+    label(p,120-4*(int)strlen(tool_names[tool]),149,tool_names[tool],SUN);
+    if (s.gear.open==2) label(p,25,168,"ARROWS CHANGE  TAB EXIT",ICE);
+    else label(p,18,168,"SELECT  PRESETS  EDIT OUT",ICE);
+}
+
+static void world(Canvas p,Panel u)
+{
+    box(p,11,30,218,23,INK);
+    label(p,18,36,biome_names[u.patch.biome],SUN);
+    label(p,90,36,"HALL",ICE);
+    for (int j=0;j<8;j++) box(p,130+11*j,36,9,10,j<u.patch.hall ? TEAL : WALL);
+    box(p,11,159,218,23,INK);
+    label(p,20,165,u.desktop ? "LR BIOME   UP DOWN HALL" : "SELECT MINE  PRESETS HALL",ICE);
 }
 
 static void sequencer(Canvas p,Panel u)
@@ -388,7 +507,7 @@ static void rock_roll(Canvas p,int age)
 void render(Pixel *pixels,Scene s,float speed)
 {
     Canvas p={pixels,0,SIDE};
-    cave(p);
+    landscape(p,s);
     if (s.roll) rock_roll(p,s.roll);
     else {
         stone(p,s);
@@ -397,7 +516,16 @@ void render(Pixel *pixels,Scene s,float speed)
     }
     box(p,0,190,SIDE,21,INK);
     if (s.gear.open) equipment(p,s);
-    if (s.panel.page) sequencer(p,s.panel);
+    if (s.panel.page==WORLD) world(p,s.panel);
+    else if (s.panel.page) sequencer(p,s.panel);
+    if (s.gear.promoted && !s.gear.open && !s.panel.page && !s.roll) {
+        int i=s.gear.promoted-1;
+        box(p,26,30,188,23,INK);
+        label(p,32,36,"WORKER",ICE);
+        digit(p,i+1,85,36);
+        label(p,99,36,"UP",TEAL);
+        label(p,130,36,tool_names[2+level(s.gear.xp[i])],GOLD);
+    }
     if (s.panel.saved) {
         box(p,70,99,100,27,INK);
         label(p,80,108,s.panel.saved>0 ? "BANK SAVED" : "SAVE ERROR",SUN);

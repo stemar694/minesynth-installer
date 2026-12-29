@@ -1,7 +1,8 @@
 #ifndef SEQUENCE_H
 #define SEQUENCE_H
 #include <stdint.h>
-enum { SLOTS=8, STEPS=8, SEQ=1, FX, ENV, LFO };
+#include <stddef.h>
+enum { SLOTS=8, STEPS=8, SEQ=1, FX, ENV, LFO, WORLD };
 enum { CURSOR, SLOT, LENGTH, VALUE, PLAY };
 typedef struct {
     uint8_t stone[STEPS], length, grit, decay, depth;
@@ -9,10 +10,12 @@ typedef struct {
 typedef struct {
     uint8_t format, slot, tool[MAX_WORKERS];
     Pattern patterns[SLOTS];
+    uint8_t xp[MAX_WORKERS], biome, hall;
 } Bank;
+#define LEGACY_SIZE offsetof(Bank,xp)
 typedef struct {
     Pattern pattern;
-    uint8_t enabled, revision;
+    uint8_t enabled, revision, biome, hall;
 } Patch;
 typedef struct {
     Patch patch;

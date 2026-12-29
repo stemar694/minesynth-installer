@@ -1,4 +1,4 @@
-# MineSynth 0.6, 0.5, 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
+# MineSynth 0.7, 0.6, 0.5, 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
 
 Choose a version before connecting. In 0.3 and 0.4, play the keyboard to strike at the played pitch. ALGORITHM sets rock life from 1 to 24 hits.
 
@@ -28,7 +28,7 @@ to the JieLi Linux compiler directory and AC79_SDK to JieLi AC79NN SDK
 V1.2.1 (2023-12-13). Run build-firmware.sh from this directory. The web
 workflow verifies the pinned package independently of firmware compilation.
 
-For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). For 0.4 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/485ca36). For 0.5 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/daa1cb9). The current build root contains 0.6.
+For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). For 0.4 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/485ca36). For 0.5 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/daa1cb9). For 0.6 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/3d488c7). The current build root contains 0.7.
 
 ### Experimental 0.4
 
@@ -62,3 +62,30 @@ pitched oscillator follows the selected stone and note. FX adjusts grit.
 Press ARP for an original two-second percussion roll with a dancing miner
 on a rolling stone. Playback continues underneath. No song sample or
 third-party game audio is included.
+
+### MineSynth 0.7
+
+Each worker starts with a pickaxe, hammer, axe and sword. A forward or
+keyboard strike earns 1 XP. A shattering strike earns 4 XP total. Reverse
+playback leaves XP unchanged. Workers take turns starting with worker 1
+on each new stone. Set ALGORITHM at least as high as the worker count
+to give everyone a turn.
+
+| Level | XP | Unlock |
+| --- | --- | --- |
+| 2 | 8 | Chisel |
+| 3 | 24 | Maul |
+| 4 | 48 | Drill |
+| 5 | 80 | Tuning fork |
+
+Press EDIT and turn SELECT to inspect a worker. PRESETS cycles unlocked
+equipment. Press GLO and turn SELECT for Quarry, Frost, Magma, Grove,
+Geode or Abyss. Each has a different reverb decay. PRESETS sets the hall
+mix from 0 (dry) to 8. Press the same menu button again to close it.
+
+Press SAVE before powering off. Wait for BANK SAVED. This stores levels,
+equipment, biome, hall and all sequence slots. A 0.5 or 0.6 bank still on
+the device is read with new workers at level 1. Saving writes the new
+format, which older releases cannot read. Keep an older backup before
+upgrading. The installer checks the exact module version on restore.
+Physical playback and flash persistence have not been verified.

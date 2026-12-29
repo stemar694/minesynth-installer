@@ -32,14 +32,38 @@ Scene rock_scene(float time,int life)
 
 Scene sample_scene(float time) { return rock_scene(time,HITS); }
 
-const char *const tool_names[TOOLS]={"PICKAXE","HAMMER","AXE","SWORD"};
+const char *const tool_names[TOOLS]={"PICKAXE","HAMMER","AXE","SWORD","CHISEL","MAUL","DRILL","FORK"};
+const char *const biome_names[BIOMES]={"QUARRY","FROST","MAGMA","GROVE","GEODE","ABYSS"};
+const uint8_t hall_decay[BIOMES]={157,201,133,109,218,232};
+const uint8_t milestones[5]={0,8,24,48,MAX_XP};
+
+int level(int xp)
+{
+    int rank=1;
+    while (rank<5 && xp>=milestones[rank]) rank++;
+    return rank;
+}
+
+void progress(Gear *g,const volatile uint8_t *xp,uint32_t now)
+{
+    if (now-g->notice_at>=1600) g->promoted=0;
+    for (int i=0;i<MAX_WORKERS;i++) {
+        int value=xp[i];
+        if (level(value)>level(g->xp[i])) {
+            g->promoted=i+1;
+            g->notice_at=now;
+        }
+        g->xp[i]=value;
+    }
+}
 
 void equip(Gear *g,int workers,int move,int change)
 {
     if (g->selected>=workers) g->selected=workers-1;
     g->selected=(g->selected+workers+move%workers)%workers;
     uint8_t *t=&g->tool[g->selected];
-    *t=(*t+TOOLS+change%TOOLS)%TOOLS;
+    int available=3+level(g->xp[g->selected]);
+    *t=(*t+available+change%available)%available;
 }
 
 int stone_key(int key,int preset)

@@ -1,6 +1,13 @@
 [
   {
     "product": "FM-1_998",
+    "version": "0.7",
+    "label": "Worker levels, biomes and hall",
+    "file": "MineSynth-0.7.fwsc",
+    "sha256": "2da898a94d1e2dddb9e38094f564c87bbf2899548e9a00651587349c9f1e97c4"
+  },
+  {
+    "product": "FM-1_998",
     "version": "0.6",
     "label": "Tool sounds and rock impacts",
     "file": "MineSynth-0.6.fwsc",
