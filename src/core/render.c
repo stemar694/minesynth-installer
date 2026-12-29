@@ -194,6 +194,30 @@ static Canvas shaft(Canvas p,Scene s,int i,int x,int floor,int w,int depth)
 static void tool_head(Canvas p,int tool,int hx,int hy,int u,int v,int a,int b,int w)
 {
     switch (tool) {
+    case MACE:
+        line(p,u-a,v-b,u+a,v+b,w,GOLD);
+        line(p,u-b,v+a,u+b,v-a,w,GOLD);
+        box(p,u-w*2,v-w*2,w*4,w*4,EDGE);
+        box(p,u-w,v-w,w*2,w*2,ICE);
+        break;
+    case SAW:
+        line(p,hx,hy,u,v,2*w,EDGE);
+        for (int i=1;i<=5;i++) {
+            int x=hx+(u-hx)*i/5,y=hy+(v-hy)*i/5;
+            line(p,x,y,x+a/2,y+b/2,w,ICE);
+        }
+        break;
+    case BELL:
+        line(p,u-a,v-b,u+a,v+b,w,GOLD);
+        line(p,u+b,v-a,u-a,v-b,w,GOLD);
+        line(p,u+b,v-a,u+a,v+b,w,SUN);
+        box(p,u-b/2-w,v+a/2-w,2*w,2*w,SKIN);
+        break;
+    case SPEAR:
+        line(p,hx,hy,u,v,w,TEAL);
+        line(p,u+b+a/2,v-a+b/2,u,v,w,0xffff);
+        line(p,u+b-a/2,v-a-b/2,u,v,w,ICE);
+        break;
     case CHISEL:
         line(p,u+b,v-a,u,v,2*w,ICE);
         line(p,u-a,v-b,u+a,v+b,w,GOLD);
@@ -382,15 +406,18 @@ static void equipment(Canvas p,Scene s)
     label(p,92,36,"LV",ICE);
     digit(p,lv,111,36);
     label(p,135,36,"XP",ICE);
-    digit(p,xp/10,155,36);
-    digit(p,xp%10,163,36);
-    if (lv<5) {
-        line(p,173,46,177,36,1,ICE);
-        digit(p,milestones[lv]/10,182,36);
-        digit(p,milestones[lv]%10,190,36);
-    } else label(p,182,36,"MAX",GOLD);
+    if (xp>=100) digit(p,xp/100,155,36);
+    digit(p,xp/10%10,163,36);
+    digit(p,xp%10,171,36);
+    if (lv<LEVELS) {
+        int goal=milestones[lv];
+        line(p,181,46,185,36,1,ICE);
+        if (goal>=100) digit(p,goal/100,190,36);
+        digit(p,goal/10%10,198,36);
+        digit(p,goal%10,206,36);
+    } else label(p,190,36,"MAX",GOLD);
     box(p,16,50,207,3,WALL);
-    int fill=lv==5 ? 207 : (xp-milestones[lv-1])*207/(milestones[lv]-milestones[lv-1]);
+    int fill=lv==LEVELS ? 207 : (xp-milestones[lv-1])*207/(milestones[lv]-milestones[lv-1]);
     box(p,16,50,fill,3,TEAL);
     for (int i=0;i<MAX_WORKERS;i++) {
         int x=17+i*26;
@@ -399,24 +426,24 @@ static void equipment(Canvas p,Scene s)
         else box(p,x+8,65,6,2,EDGE);
     }
     for (int i=0;i<TOOLS;i++) {
-        int x=17+(i%4)*52,y=80+i/4*33;
-        box(p,x,y,49,31,tool==i ? GOLD : EDGE);
-        box(p,x+2,y+2,45,27,tool==i ? BLUE : FAR);
+        int x=17+(i%4)*52,y=78+i/4*25;
+        box(p,x,y,49,24,tool==i ? GOLD : EDGE);
+        box(p,x+2,y+2,45,20,tool==i ? BLUE : FAR);
         if (i>=3+lv) {
-            box(p,x+9,y+8,8,8,EDGE);
-            box(p,x+11,y+10,4,6,FAR);
-            box(p,x+7,y+14,12,9,EDGE);
-            label(p,x+25,y+11,"L",ICE);
-            digit(p,i-2,x+34,y+11);
+            box(p,x+9,y+4,8,8,EDGE);
+            box(p,x+11,y+6,4,6,FAR);
+            box(p,x+7,y+10,12,9,EDGE);
+            label(p,x+25,y+7,"L",ICE);
+            digit(p,i-2,x+34,y+7);
         } else {
-            line(p,x+14,y+24,x+31,y+10,4,BOOT);
-            line(p,x+14,y+24,x+31,y+10,2,SKIN);
-            tool_head(p,i,x+17,y+21,x+31,y+10,5,5,2);
+            line(p,x+14,y+19,x+31,y+9,4,BOOT);
+            line(p,x+14,y+19,x+31,y+9,2,SKIN);
+            tool_head(p,i,x+17,y+17,x+31,y+9,5,5,2);
         }
     }
-    label(p,120-4*(int)strlen(tool_names[tool]),149,tool_names[tool],SUN);
-    if (s.gear.open==2) label(p,25,168,"ARROWS CHANGE  TAB EXIT",ICE);
-    else label(p,18,168,"SELECT  PRESETS  EDIT OUT",ICE);
+    label(p,120-4*(int)strlen(tool_names[tool]),154,tool_names[tool],SUN);
+    if (s.gear.open==2) label(p,25,171,"ARROWS CHANGE  TAB EXIT",ICE);
+    else label(p,18,171,"SELECT  PRESETS  EDIT OUT",ICE);
 }
 
 static void world(Canvas p,Panel u)

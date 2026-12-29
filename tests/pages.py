@@ -19,10 +19,10 @@ if "url(" in source.split("</style>")[0] or 'id="diagnostics"' not in source:
     raise ValueError("Expected the standalone diagnostics page")
 packages = re.findall('octet-stream">([^<]+)',source)
 releases = json.loads(Path("installer/release.json").read_text())
-assert len(packages) == len(releases) == 7
+assert len(packages) == len(releases) == 8
 for i, (data, release) in enumerate(zip(packages, releases)):
     payload = base64.b64decode(data,validate=True)
     assert f'<option value="{i}">{release["version"]} · ' in source
     if hashlib.sha256(payload).hexdigest() != release["sha256"]:
         raise ValueError("Wrong firmware")
-print("All seven firmware packages verified.")
+print("All eight firmware packages verified.")

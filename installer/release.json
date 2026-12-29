@@ -1,6 +1,13 @@
 [
   {
     "product": "FM-1_998",
+    "version": "0.8",
+    "label": "Six distinct halls and 12 tools",
+    "file": "MineSynth-0.8.fwsc",
+    "sha256": "04116de766cf83e8d831ac2576d6ae24029c27bb4323cce5bb0e85424586754e"
+  },
+  {
+    "product": "FM-1_998",
     "version": "0.7",
     "label": "Worker levels, biomes and hall",
     "file": "MineSynth-0.7.fwsc",

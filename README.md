@@ -1,4 +1,4 @@
-# MineSynth 0.7, 0.6, 0.5, 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
+# MineSynth 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
 
 Choose a version before connecting. In 0.3 and 0.4, play the keyboard to strike at the played pitch. ALGORITHM sets rock life from 1 to 24 hits.
 
@@ -28,7 +28,7 @@ to the JieLi Linux compiler directory and AC79_SDK to JieLi AC79NN SDK
 V1.2.1 (2023-12-13). Run build-firmware.sh from this directory. The web
 workflow verifies the pinned package independently of firmware compilation.
 
-For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). For 0.4 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/485ca36). For 0.5 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/daa1cb9). For 0.6 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/3d488c7). The current build root contains 0.7.
+For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). For 0.4 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/485ca36). For 0.5 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/daa1cb9). For 0.6 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/3d488c7). For 0.7 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/fa2f6a8). The current build root contains 0.8.
 
 ### Experimental 0.4
 
@@ -89,3 +89,26 @@ the device is read with new workers at level 1. Saving writes the new
 format, which older releases cannot read. Keep an older backup before
 upgrading. The installer checks the exact module version on restore.
 Physical playback and flash persistence have not been verified.
+
+### MineSynth 0.8
+
+Press GLO and set PRESETS to 6 or 7 for a clear comparison. Turn SELECT
+to change biome. Hall 0 bypasses the effect. Each room uses different
+delay lengths, high-frequency absorption, diffusion, gain and decay.
+
+| Room | First reflection | Character |
+| --- | --- | --- |
+| Quarry | 19 ms | Separated stone echoes |
+| Frost | 35 ms | Bright, spacious wash |
+| Magma | 14 ms | Dark, muffled reflections |
+| Grove | 7 ms | Close and short |
+| Geode | 24 ms | Bright, closely spaced ringing |
+| Abyss | 54 ms | Deep, distant echo |
+
+Press EDIT and select the worker. Turn PRESETS to equip an unlocked
+tool. Each worker can now reach level 9. The mace unlocks at 100 XP,
+saw at 130, bell at 165 and spear at 205. Use SAVE to store progress.
+
+0.8 reads the 0.7 bank already on the device. Back it up before updating.
+A 0.7 install rejects banks containing more than 80 XP or newer equipment.
+The installer also checks the module version before restoring backups.

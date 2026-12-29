@@ -30,6 +30,9 @@ static void blit(int32_t x,int32_t y,int32_t w,int32_t h,const uint16_t *px)
 int main(void)
 {
     hb_host_t h={.ms=ms,.blit=blit,.bank_save=save,.bank_load=load};
+    int total=0;
+    for (int t=0;t<TOOLS;t++) total+=lengths[t];
+    assert(total==(int)(sizeof samples/sizeof samples[0]));
     assert(hb_module.init(&h)==0);
     hb_module.draw(1);
     assert(frames==1);
@@ -163,6 +166,7 @@ int main(void)
     ui(HB_EV_ENC|HB_ENC_SELECT,-1);
     ui(HB_EV_ENC|HB_ENC_PRESETS,9);
     assert(editor.panel.page==WORLD && editor.panel.patch.biome==5 && editor.panel.patch.hall==8);
+    engine.xp[0]=MAX_XP;
     ui(HB_EV_BTN_DOWN|HB_BTN_SAVE,0);
     assert(editor.panel.saved==1 && stored.xp[0]==MAX_XP);
     fail_save=1;
@@ -183,7 +187,7 @@ int main(void)
         audio(audio_block,32);
         assert(contact_pcm==texture[tool]);
         for (unsigned other=0;other<tool;other++)
-            assert(memcmp(texture[tool],texture[other],sizeof texture[0])!=0);
+            assert(memcmp(texture[tool],texture[other],1024*sizeof(int16_t))!=0);
     }
     unsigned hits=engine.hits;
     int pos=engine.pos;

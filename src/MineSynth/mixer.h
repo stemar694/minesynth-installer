@@ -2,9 +2,11 @@
    Phases wrap at 2^32, amplitudes are Q15 with 8 extra decay bits. */
 #include "hall.h"
 static Hall hall;
-static int wet,feedback;
-enum { TEXTURE=8192, WAVE=1024, AUTO=KEY_VOICES };
-static int16_t texture[TOOLS][TEXTURE], table[WAVE];
+static int wet;
+enum { WAVE=1024, AUTO=KEY_VOICES };
+/* Keep the same 128 KiB PCM budget. Allocate long tails to ringing tools. */
+static int16_t samples[65536], *texture[TOOLS], table[WAVE];
+static int lengths[TOOLS]={5120,3840,5120,8192,3840,5120,5120,8192,3840,5120,8192,3840};
 static uint32_t increments[128], base_step[STONES];
 static int damping[STONES], brightness[STONES];
 typedef struct { uint32_t phase, step; int amp, loss; } Osc;
@@ -31,12 +33,16 @@ static void prepare_audio(void)
         float x=(i<WAVE/2 ? i : i-WAVE)*(2.f/WAVE);
         table[i]=(int16_t)(32767.f*4.f*x*(1.f-(x<0 ? -x : x)));
     }
+    int offset=0;
     for (int tool=0;tool<TOOLS;tool++) {
+        int length=lengths[tool];
+        texture[tool]=samples+offset;
+        offset+=length;
         Contact c;
         start_contact(&c,tool,4389u+tool*3769u);
-        for (int i=0;i<TEXTURE;i++) {
+        for (int i=0;i<length;i++) {
             int sample=contact_frame(&c);
-            if (i>TEXTURE-512) sample=sample*(TEXTURE-i)/512;
+            if (i>length-512) sample=sample*(length-i)/512;
             texture[tool][i]=(int16_t)sample;
         }
     }
@@ -55,7 +61,7 @@ static void trigger(int index,uint32_t step,int velocity,int stone,int hit,int t
     variation=variation*1664525u+1013904223u;
     /* Q8 playback varies with rock hardness, damage and contact point. */
     tex_rate=229+(brightness[stone]-72)+12*hit/engine.life+(variation>>28);
-    tex_end=(hit==engine.life || tool==SWORD || tool==FORK ? TEXTURE : 7100)*256;
+    tex_end=lengths[tool]*256;
     tex_gain=velocity*brightness[stone]/127;
     if (hit==engine.life) tex_gain+=tex_gain/8;
     /* Shape the attack and decay once per strike, outside the RAM loop. */
@@ -66,6 +72,10 @@ static void trigger(int index,uint32_t step,int velocity,int stone,int hit,int t
     if (tool==MAUL) { v->amp+=v->amp/2; tex_rate=tex_rate*3/4; }
     if (tool==DRILL) v->loss+=12;
     if (tool==FORK) v->loss=(v->loss+2)/3;
+    if (tool==MACE) { v->amp+=v->amp/3; tex_rate=tex_rate*4/5; }
+    if (tool==SAW) { v->loss+=24; tex_gain+=tex_gain/5; }
+    if (tool==BELL) v->loss=(v->loss+3)/4;
+    if (tool==SPEAR) { v->loss+=31; tex_rate+=27; }
     const Pattern *pat=&engine.seq.patch.pattern;
     tex_gain=tex_gain*(pat->grit+2)/6;
     v->loss=(v->loss*(12-pat->decay)+7)/8;
@@ -94,7 +104,7 @@ mix_frames(int32_t *out,unsigned n,int reverse,uint32_t swell_step,int gain,int 
                 phase+=swell_step;
                 int level=gain>>8;
                 mix[i]+=(table[phase>>22]*level)>>15;
-                if (level) mix[i]+=(texture[reverse_tool][(12000-level)/2]*level)>>16;
+                if (level) mix[i]+=(texture[reverse_tool][((12000-level)*lengths[reverse_tool])>>14]*level)>>16;
                 gain+=rise;
             }
         } else {
@@ -116,7 +126,7 @@ mix_frames(int32_t *out,unsigned n,int reverse,uint32_t swell_step,int gain,int 
         }
         if (engine.roll.age) sample+=roll_frame(&engine.roll);
         sample=sample>23999 ? 23999 : sample< -23999 ? -23999 : sample;
-        sample=hall_sample(&hall,sample,wet,feedback);
+        sample=hall_sample(&hall,sample,wet);
         *out+++=sample;
         *out+++=sample;
     }

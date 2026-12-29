@@ -12,7 +12,11 @@ static const Head heads[TOOLS]={
     {3437, 5971, 202,121, 7200},   /* narrow chisel */
     {  72,  191,  38, 63, 7300},   /* deep maul */
     { 684, 2213,  95,102, 9700},   /* ratcheting drill */
-    { 832,  838,  14, 15, 2900}    /* beating tuning fork */
+    { 832,  838,  14, 15, 2900},   /* beating tuning fork */
+    { 151,  612,  76, 80, 8900},   /* flanged mace */
+    {1861, 2871, 105, 92, 9400},   /* saw teeth */
+    { 523, 1358,  10, 17, 2000},   /* bronze bell */
+    {3140, 4590, 188,139,11200}    /* spear point */
 };
 
 void start_contact(Contact *c,int tool,uint32_t seed)
@@ -46,6 +50,14 @@ int16_t contact_frame(Contact *c)
     if (c->tool==DRILL && i<4800 && i%521==480) {
         c->grit=7200;
         c->metal=3900;
+    }
+    if (c->tool==MACE && (i==479 || i==962)) {
+        c->grit=3900;
+        c->metal+=2300;
+    }
+    if (c->tool==SAW && i<4100 && i%163==162) {
+        c->grit=5500-i;
+        c->metal=1800;
     }
     if (i==672 || i==1935 || i==3722 || i==5821 || i==9019)
         c->chip=4800-i/2;

@@ -62,7 +62,7 @@ static void audio(int32_t *out,uint32_t frames)
     set_life(&engine,life);
     sync_patch(&engine.seq,patches[active_patch]);
     wet=engine.seq.patch.hall;
-    feedback=hall_decay[engine.seq.patch.biome];
+    if (wet) hall_select(&hall,engine.seq.patch.biome);
     int delta=s*count, l=engine.life;
     if (s && (s<0 ? -1 : 1)!=engine.direction) {
         engine.direction=s<0 ? -1 : 1;

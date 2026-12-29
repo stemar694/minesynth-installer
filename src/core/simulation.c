@@ -32,15 +32,14 @@ Scene rock_scene(float time,int life)
 
 Scene sample_scene(float time) { return rock_scene(time,HITS); }
 
-const char *const tool_names[TOOLS]={"PICKAXE","HAMMER","AXE","SWORD","CHISEL","MAUL","DRILL","FORK"};
+const char *const tool_names[TOOLS]={"PICKAXE","HAMMER","AXE","SWORD","CHISEL","MAUL","DRILL","FORK","MACE","SAW","BELL","SPEAR"};
 const char *const biome_names[BIOMES]={"QUARRY","FROST","MAGMA","GROVE","GEODE","ABYSS"};
-const uint8_t hall_decay[BIOMES]={157,201,133,109,218,232};
-const uint8_t milestones[5]={0,8,24,48,MAX_XP};
+const uint8_t milestones[LEVELS]={0,8,24,48,80,100,130,165,MAX_XP};
 
 int level(int xp)
 {
     int rank=1;
-    while (rank<5 && xp>=milestones[rank]) rank++;
+    while (rank<LEVELS && xp>=milestones[rank]) rank++;
     return rank;
 }
 
