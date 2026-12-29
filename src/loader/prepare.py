@@ -42,4 +42,8 @@ replace(out/"firmware/src/dock.c", "        if (m && m->draw) m->draw(picker ? 0
                 mods[1].state == M_OK ? "SINE SELECTED" : M_STATE[mods[1].state];
             draw_text_box(0, 74, 240, &FONT_S, why, C_WHITE, 1);
         }''')
+# APP_VER is text. Allow multi-digit semantic versions in the staged
+# MineSynth builder without changing the FM-1 product or package format.
+replace(out/"tools/build.py", r"(\d)\.(\d)(\.\d)?", r"(\d+)\.(\d+)(\.\d+)?")
+replace(out/"tools/build.py", " or X.Y-suffix, one digit each", " or X.Y-suffix")
 print(out)

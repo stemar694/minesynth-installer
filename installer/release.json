@@ -1,10 +1,10 @@
 [
   {
     "product": "FM-1_998",
-    "version": "1.0",
+    "version": "0.10.0",
     "label": "Roaming workers and sound design",
-    "file": "MineSynth-1.0.fwsc",
-    "sha256": "e29c31d7f73c3c0143ed9abc5dad03198030207ba01934568b07f59b2d9a948e"
+    "file": "MineSynth-0.10.0.fwsc",
+    "sha256": "fa7b18699e85749a0bd4f09f23ae4000d2084719f4d91497f53eecd7c444a377"
   },
   {
     "product": "FM-1_998",

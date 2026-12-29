@@ -1,4 +1,4 @@
-# MineSynth 1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
+# MineSynth 0.10.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
 
 Choose a version before connecting. In 0.3 and 0.4, play the keyboard to strike at the played pitch. ALGORITHM sets rock life from 1 to 24 hits.
 
@@ -28,7 +28,7 @@ to the JieLi Linux compiler directory and AC79_SDK to JieLi AC79NN SDK
 V1.2.1 (2023-12-13). Run build-firmware.sh from this directory. The web
 workflow verifies the pinned package independently of firmware compilation.
 
-For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). For 0.4 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/485ca36). For 0.5 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/daa1cb9). For 0.6 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/3d488c7). For 0.7 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/fa2f6a8). For 0.8 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/ed5b648). For 0.9 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f67d349). The current build root contains 1.0.
+For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). For 0.4 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/485ca36). For 0.5 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/daa1cb9). For 0.6 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/3d488c7). For 0.7 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/fa2f6a8). For 0.8 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/ed5b648). For 0.9 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f67d349). The current build root contains 0.10.0.
 
 ### Experimental 0.4
 
@@ -131,7 +131,7 @@ Back up the bank before updating. Older banks open with immediate attack
 and exact tuning. Older firmware cannot read banks saved by 0.9.
 Hardware timing and listening tests are pending.
 
-### MineSynth 1.0
+### MineSynth 0.10.0
 
 - FX knob 1 selects Stone (automatic), Round, Hollow, Brass or Buzz.
   Knob 2 shortens or extends the ring. Knob 3 or SELECT blends the
@@ -144,5 +144,5 @@ Hardware timing and listening tests are pending.
   force from a light tap to a heavy swing. Strike timing stays on the beat.
   Manual keys hit immediately. Press REC to close.
 - SAVE stores FX per slot and movement and force per worker across slots.
-  Back up before updating. 1.0 reads older banks. Older releases cannot
-  load 1.0 saves. This is an experimental build pending physical tests.
+  Back up before updating. 0.10.0 reads older banks. Older releases cannot
+  load 0.10.0 saves. This is an experimental build pending physical tests.
