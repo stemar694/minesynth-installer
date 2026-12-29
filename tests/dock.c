@@ -14,8 +14,8 @@ static int save(const void *src,uint32_t n)
 }
 static int load(void *dst,uint32_t n)
 {
-    if (legacy && n!=LEGACY_SIZE) return -1;
-    assert(n==(legacy ? LEGACY_SIZE : sizeof stored));
+    if (legacy && n!=(legacy==2 ? V2_SIZE : LEGACY_SIZE)) return -1;
+    assert(legacy || n==sizeof stored);
     memcpy(dst,&stored,n);
     return 0;
 }
@@ -141,8 +141,10 @@ int main(void)
         preset=i;
         note(0,69,127);
         audio(buf,256);
-        assert(osc[next].step==increments[69+rock[i].shift]);
+        assert(osc[next].step==increments[69]);
     }
+    ui(HB_EV_BTN_DOWN|HB_BTN_ENV,0);
+    ui(HB_EV_ENC|HB_ENC_KNOB2,1);
     ui(HB_EV_BTN_DOWN|HB_BTN_SEQ,0);
     ui(HB_EV_ENC|HB_ENC_ALGORITHM,-6);
     ui(HB_EV_ENC|HB_ENC_KNOB4,31);
@@ -161,6 +163,8 @@ int main(void)
     ui(HB_EV_BTN_DOWN|HB_BTN_LFO,0);
     ui(HB_EV_ENC|HB_ENC_SELECT,5);
     ui(HB_EV_BTN_DOWN|HB_BTN_ENV,0);
+    ui(HB_EV_ENC|HB_ENC_KNOB1,100);
+    assert(editor.panel.patch.attack==100);
     ui(HB_EV_ENC|HB_ENC_SELECT,-1);
     ui(HB_EV_BTN_DOWN|HB_BTN_GLO,0);
     ui(HB_EV_ENC|HB_ENC_SELECT,-1);
@@ -177,6 +181,7 @@ int main(void)
     assert(engine.xp[0]==MAX_XP && editor.bank.biome==5 && editor.bank.hall==8);
     assert(editor.panel.slot==1 && stored.tool[7]==SWORD);
     assert(editor.panel.patch.pattern.grit==7 && editor.panel.patch.pattern.depth==5);
+    assert(editor.panel.patch.attack==100 && editor.panel.patch.stone_tune);
     assert(editor.panel.patch.pattern.decay==3);
     assert(editor.bank.patterns[0].length==2 && editor.bank.patterns[0].stone[0]==31);
     speed=0;
@@ -200,10 +205,36 @@ int main(void)
         hb_module.draw(1);
     }
     assert(!roll_age && engine.hits==hits && engine.pos==pos);
+    legacy=2;
+    stored.format=2;
+    init(&h);
+    assert(editor.bank.format==3 && editor.bank.hall==8);
+    assert(!editor.panel.patch.stone_tune && !editor.panel.patch.attack);
+    speed=0;
+    for (int k=53;k<=79;k++) {
+        unsigned next=slot%KEY_VOICES;
+        note(0,k,110);
+        int32_t block[512]={0};
+        audio(block,256);
+        assert(osc[next].step==increments[k]);
+    }
+    ui(HB_EV_BTN_DOWN|HB_BTN_ENV,0);
+    ui(HB_EV_ENC|HB_ENC_KNOB1,250);
+    assert(editor.panel.patch.attack==250 && speed==0);
+    ui(HB_EV_ENC|HB_ENC_PRESETS,1);
+    assert(!editor.panel.patch.attack);
+    ui(HB_EV_ENC|HB_ENC_PRESETS,-1);
+    unsigned voice=slot%KEY_VOICES;
+    note(0,69,115);
+    for (int j=0;j<44;j++) {
+        int32_t block[512]={0};
+        audio(block,256);
+        assert((osc[voice].ramp.gain==FULL_GAIN)==(j==43));
+    }
     legacy=1;
     stored.format=1;
     init(&h);
-    assert(editor.bank.format==2 && !engine.xp[0] && editor.bank.tool[7]==SWORD);
+    assert(editor.bank.format==3 && !engine.xp[0] && editor.bank.tool[7]==SWORD);
     assert(editor.bank.patterns[0].stone[0]==31);
     hb_module.release();
     return 0;

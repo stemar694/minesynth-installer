@@ -1,6 +1,6 @@
 # MineSynth installer
 
-Choose 0.8 (experimental default), 0.7, 0.6, 0.5, 0.4, 0.3, 0.2 or 0.1 before connecting. Disconnect to change versions. The installer targets a single standalone FM-1.
+Choose 0.9 (experimental default), 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2 or 0.1 before connecting. Disconnect to change versions. The installer targets a single standalone FM-1.
 The UI is shared by the static HTTPS site, offline file and Capacitor shell.
 There is no application server. Only the connected client talks to the device.
 
@@ -11,7 +11,7 @@ See firmware/src/ota.c, firmware/loader/loader.c, docs/dock.js and
 docs/install/fm1ota.js there. Preserve the GPL-3.0-only notices.
 
 - A SysEx handshake supplies model and software identity, no unique unit ID.
-  FM-1_998 is shared by releases 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7 and 0.8. Dock INFO can supply the
+  FM-1_998 is shared by releases 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8 and 0.9. Dock INFO can supply the
   actual release. The loader's ota-FM-1_900 identity is also shared.
 - Only a user-confirmed update may stage the loader. The device pulls up
   to 512 bytes per request. Preserve the original settling delays. A second

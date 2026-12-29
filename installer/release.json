@@ -1,6 +1,13 @@
 [
   {
     "product": "FM-1_998",
+    "version": "0.9",
+    "label": "Exact keys, stronger hall and adjustable attack",
+    "file": "MineSynth-0.9.fwsc",
+    "sha256": "a854427038c68ea87a79166221a7bbc38ded9108b8e328b44151857773b77a36"
+  },
+  {
+    "product": "FM-1_998",
     "version": "0.8",
     "label": "Six distinct halls and 12 tools",
     "file": "MineSynth-0.8.fwsc",

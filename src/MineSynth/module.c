@@ -43,6 +43,8 @@ static int init(const hb_host_t *h)
     host=h;
     int loaded=h->bank_load && !h->bank_load(&editor.bank,sizeof editor.bank);
     if (!loaded && h->bank_load)
+        loaded=!h->bank_load(&editor.bank,V2_SIZE) && editor.bank.format==2;
+    if (!loaded && h->bank_load)
         loaded=!h->bank_load(&editor.bank,LEGACY_SIZE) && editor.bank.format==1;
     open_bank(&editor,loaded);
     for (int i=0;i<MAX_WORKERS;i++) gear.xp[i]=engine.xp[i]=editor.bank.xp[i];
@@ -76,7 +78,7 @@ static void audio(int32_t *out,uint32_t frames)
         int hit=advance_pick(&engine,s);
         reward(&engine,hit,count);
         int material=sequence_hit(&engine.seq,stone,0);
-        trigger(slot++%KEY_VOICES,increments[stone_key(event>>8,material)],
+        trigger(slot++%KEY_VOICES,increments[engine.seq.patch.stone_tune ? stone_key(event>>8,material) : event>>8],
                 event&255,material,hit,loadout[(hit-1)%count]);
     }
     while (frames) {
@@ -169,7 +171,9 @@ static void ui(uint32_t ev,int32_t delta)
             publish_patch();
             return;
         }
-        int control=id==HB_ENC_PRESETS ? SLOT :
+        int control=u->page==ENV && id==HB_ENC_KNOB1 ? ATTACK :
+            u->page==ENV && id==HB_ENC_KNOB2 ? TUNING :
+            id==HB_ENC_PRESETS ? SLOT :
             id==HB_ENC_SELECT ? (u->page==SEQ ? CURSOR : VALUE) :
             id==HB_ENC_ALGORITHM && u->page==SEQ ? LENGTH :
             id==HB_ENC_KNOB4 ? VALUE : -1;

@@ -9,8 +9,9 @@ static int16_t samples[65536], *texture[TOOLS], table[WAVE];
 static int lengths[TOOLS]={5120,3840,5120,8192,3840,5120,5120,8192,3840,5120,8192,3840};
 static uint32_t increments[128], base_step[STONES];
 static int damping[STONES], brightness[STONES];
-typedef struct { uint32_t phase, step; int amp, loss; } Osc;
+typedef struct { uint32_t phase, step; int amp, loss; Ramp ramp; } Osc;
 static Osc osc[KEY_VOICES+1];
+static Ramp contact_ramp;
 static int tex_at, tex_end, tex_gain, tex_rate;
 static int16_t *contact_pcm;
 static unsigned variation;
@@ -52,6 +53,7 @@ static void trigger(int index,uint32_t step,int velocity,int stone,int hit,int t
 {
     Osc *v=&osc[index];
     velocity=(velocity*accent(&engine.seq)+63)/64;
+    contact_ramp=v->ramp=onset(engine.seq.patch.attack);
     v->phase=0;
     v->step=step;
     v->amp=velocity*54*256;
@@ -78,6 +80,7 @@ static void trigger(int index,uint32_t step,int velocity,int stone,int hit,int t
     if (tool==SPEAR) { v->loss+=31; tex_rate+=27; }
     const Pattern *pat=&engine.seq.patch.pattern;
     tex_gain=tex_gain*(pat->grit+2)/6;
+    if (index!=AUTO) tex_gain/=2;
     v->loss=(v->loss*(12-pat->decay)+7)/8;
 }
 
@@ -111,8 +114,10 @@ mix_frames(int32_t *out,unsigned n,int reverse,uint32_t swell_step,int gain,int 
             if (amp<256) continue;
             for (unsigned i=0;i<n;i++) {
                 phase+=step;
-                mix[i]+=(table[phase>>22]*(amp>>8))>>15;
-                amp-=(amp*loss+65535)>>16;
+                int level=amp>>8;
+                if (v->ramp.gain<FULL_GAIN) level=level*ramp_gain(&v->ramp)>>14;
+                else amp-=(amp*loss+65535)>>16;
+                mix[i]+=(table[phase>>22]*level)>>15;
             }
             v->amp=amp;
         }
@@ -121,7 +126,8 @@ mix_frames(int32_t *out,unsigned n,int reverse,uint32_t swell_step,int gain,int 
     for (unsigned i=0;i<n;i++) {
         int sample=mix[i];
         if (tex_at<tex_end) {
-            sample+=(contact_pcm[tex_at>>8]*tex_gain)>>7;
+            int volume=(tex_gain*ramp_gain(&contact_ramp))>>14;
+            sample+=(contact_pcm[tex_at>>8]*volume)>>7;
             tex_at+=tex_rate;
         }
         if (engine.roll.age) sample+=roll_frame(&engine.roll);

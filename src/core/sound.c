@@ -52,6 +52,7 @@ static void strike(Engine *e,int preset,int final,float gain,int tool)
 {
     const Material *m=&rock[preset];
     if (e->seq.patch.pattern.length) gain*=(e->seq.patch.pattern.grit+2)*(1.f/6.f);
+    e->surface_ramp=onset(e->seq.patch.attack);
     start_contact(&e->contact,tool,e->noise);
     unsigned seed=e->noise>>16;
     e->impact=(Impact){
@@ -108,7 +109,8 @@ void pick(Engine *e,int key,int velocity,int preset,int speed,int workers)
     const Material *m=&rock[preset];
     KeyVoice *v=&e->voices[e->next_voice++%KEY_VOICES];
     float gain=velocity*accent(&e->seq)*(1.f/(64*127));
-    *v=(KeyVoice){.step=key_step(stone_key(key,preset)),.level=gain,
+    *v=(KeyVoice){.ramp=onset(e->seq.patch.attack),
+        .step=key_step(e->seq.patch.stone_tune ? stone_key(key,preset) : key),.level=gain,
         .decay=m->decay-.00014f*hit/life};
     int tool=e->tools[(hit-1)%workers];
     if (tool==HAMMER) v->decay-=.0006f;
@@ -180,6 +182,7 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
         e->phase=e->overtone=0.f;
         e->step=tone(m,hit*(10.f/life),pitch);
         e->ratio=m->ratio;
+        e->body_ramp=onset(e->seq.patch.attack);
         e->body=.25f;
         e->ring=.14f;
         e->grit=hit==life ? .25f : m->noise*.65f;
@@ -207,7 +210,8 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
     float y=e->body*wave(&e->phase,e->step*(1.f+e->grit))
            +e->ring*wave(&e->overtone,e->step*e->ratio)
            +e->grit*n+e->scrape*e->low;
-    e->body*=e->decay;
+    if (e->body_ramp.gain<FULL_GAIN) y*=ramp_gain(&e->body_ramp)/16384.f;
+    else e->body*=e->decay;
     e->ring*=e->tail;
     e->grit*=e->dust;
     e->scrape*=.998f;
@@ -222,9 +226,11 @@ int16_t next_sample(Engine *e,int speed,int pitch,int workers,int preset)
     for (int i=0;i<KEY_VOICES;i++) {
         KeyVoice *v=&e->voices[i];
         if (v->level<.00005f) continue;
-        mixed+=(int)(v->level*wave(&v->phase,v->step)*9400.f);
-        v->level*=v->decay;
+        float level=v->level;
+        if (v->ramp.gain<FULL_GAIN) level*=ramp_gain(&v->ramp)/16384.f;
+        else v->level*=v->decay;
+        mixed+=(int)(level*wave(&v->phase,v->step)*9400.f);
     }
-    mixed+=(int)(surface(e)*12500.f)+roll_frame(&e->roll);
+    mixed+=(int)(surface(e)*12500.f*(ramp_gain(&e->surface_ramp)/16384.f))+roll_frame(&e->roll);
     return (int16_t)(mixed>24000 ? 24000 : mixed< -24000 ? -24000 : mixed);
 }

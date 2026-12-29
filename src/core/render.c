@@ -458,7 +458,7 @@ static void world(Canvas p,Panel u)
 
 static void sequencer(Canvas p,Panel u)
 {
-    static const char *const names[]={"","SEQ","FX GRIT","ENV DECAY","LFO DEPTH"};
+    static const char *const names[]={"","SEQ","FX GRIT","ENV","LFO DEPTH"};
     Pattern *pat=&u.patch.pattern;
     box(p,7,30,226,155,EDGE);
     box(p,9,32,222,151,INK);
@@ -482,8 +482,25 @@ static void sequencer(Canvas p,Panel u)
         digit(p,pat->length,200,113);
         label(p,17,136,u.desktop ? "ARROWS STEP AND STONE" : "SELECT STEP   LAST KNOB",SUN);
         label(p,17,151,u.desktop ? "BRACKETS SLOT  MINUS PLUS" : "PRESETS SLOT  ALGO LENGTH",ICE);
+    } else if (u.page==ENV) {
+        int ms=u.patch.attack;
+        label(p,17,68,u.desktop ? "LEFT RIGHT" : "KNOB",ICE);
+        if (!u.desktop) digit(p,1,55,68);
+        label(p,103,68,"ATTACK",SUN);
+        digit(p,ms/100,160,68);
+        digit(p,ms/10%10,169,68);
+        digit(p,ms%10,178,68);
+        label(p,190,68,"MS",SUN);
+        box(p,17,84,200,5,WALL);
+        if (ms) box(p,17,84,ms*200/250,5,TEAL);
+        label(p,17,103,u.desktop ? "UP DOWN" : "SELECT",ICE);
+        label(p,103,103,"DECAY",SUN);
+        digit(p,pat->decay,160,103);
+        label(p,17,131,u.desktop ? "MINUS PLUS" : "KNOB",ICE);
+        if (!u.desktop) digit(p,2,55,131);
+        label(p,103,131,u.patch.stone_tune ? "KEYS STONE" : "KEYS EXACT",TEAL);
     } else {
-        int value=u.page==FX ? pat->grit : u.page==ENV ? pat->decay : pat->depth;
+        int value=u.page==FX ? pat->grit : pat->depth;
         for (int i=0;i<8;i++) box(p,23+25*i,81,20,21,i<value ? TEAL : WALL);
         digit(p,value,117,112);
         label(p,28,138,u.desktop ? "UP DOWN CHANGE VALUE" : "SELECT TO CHANGE VALUE",SUN);
@@ -560,7 +577,7 @@ void render(Pixel *pixels,Scene s,float speed)
     digit(p,(s.preset+1)/10,5,196);
     digit(p,(s.preset+1)%10,13,196);
     label(p,26,196,rock[s.preset].name,rock[s.preset].color[1]);
-    int shift=rock[s.preset].shift;
+    int shift=s.panel.patch.stone_tune ? rock[s.preset].shift : 0;
     box(p,96,200,7,2,ICE);
     if (shift>0) box(p,99,197,2,8,ICE);
     if (!shift) box(p,96,200,7,2,INK);

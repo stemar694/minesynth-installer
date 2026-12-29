@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stddef.h>
 enum { SLOTS=8, STEPS=8, SEQ=1, FX, ENV, LFO, WORLD };
-enum { CURSOR, SLOT, LENGTH, VALUE, PLAY };
+enum { CURSOR, SLOT, LENGTH, VALUE, PLAY, ATTACK, TUNING };
 typedef struct {
     uint8_t stone[STEPS], length, grit, decay, depth;
 } Pattern;
@@ -11,11 +11,13 @@ typedef struct {
     uint8_t format, slot, tool[MAX_WORKERS];
     Pattern patterns[SLOTS];
     uint8_t xp[MAX_WORKERS], biome, hall;
+    uint8_t attack[SLOTS], stone_tune;
 } Bank;
+#define V2_SIZE offsetof(Bank,attack)
 #define LEGACY_SIZE offsetof(Bank,xp)
 typedef struct {
     Pattern pattern;
-    uint8_t enabled, revision, biome, hall;
+    uint8_t enabled, revision, biome, hall, attack, stone_tune;
 } Patch;
 typedef struct {
     Patch patch;

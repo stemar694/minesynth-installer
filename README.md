@@ -1,4 +1,4 @@
-# MineSynth 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
+# MineSynth 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2 and 0.1 · M-VAVE FM-1 installer
 
 Choose a version before connecting. In 0.3 and 0.4, play the keyboard to strike at the played pitch. ALGORITHM sets rock life from 1 to 24 hits.
 
@@ -28,7 +28,7 @@ to the JieLi Linux compiler directory and AC79_SDK to JieLi AC79NN SDK
 V1.2.1 (2023-12-13). Run build-firmware.sh from this directory. The web
 workflow verifies the pinned package independently of firmware compilation.
 
-For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). For 0.4 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/485ca36). For 0.5 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/daa1cb9). For 0.6 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/3d488c7). For 0.7 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/fa2f6a8). The current build root contains 0.8.
+For 0.1 use releases/0.1 as the build root. For 0.2 use [the original source tree](https://github.com/stemar694/minesynth-installer/tree/123f329). For 0.3 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/f256a77). For 0.4 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/485ca36). For 0.5 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/daa1cb9). For 0.6 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/3d488c7). For 0.7 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/fa2f6a8). For 0.8 use [its source tree](https://github.com/stemar694/minesynth-installer/tree/ed5b648). The current build root contains 0.9.
 
 ### Experimental 0.4
 
@@ -112,3 +112,21 @@ saw at 130, bell at 165 and spear at 205. Use SAVE to store progress.
 0.8 reads the 0.7 bank already on the device. Back it up before updating.
 A 0.7 install rejects banks containing more than 80 XP or newer equipment.
 The installer also checks the module version before restoring backups.
+
+### MineSynth 0.9
+
+Keyboard strikes follow the incoming MIDI note by default, including during
+sequencing. The FM-1 octave and transpose settings still apply. The automatic
+miners keep their own pitch control. Keyboard hits use less tool noise.
+
+- Press ENV and turn knob 1 for attack from 0 to 250 ms per slot. This affects
+  keyboard and forward strikes. Reverse swells keep their own envelope.
+- In ENV, turn SELECT for decay. Turn knob 2 left for KEYS EXACT or right
+  for KEYS STONE to restore stone transposition across all slots.
+- Press ENV again to exit. SAVE writes all slots and keyboard tuning.
+- Press GLO, choose Abyss with SELECT and compare PRESETS at 0 and 8.
+  At 8 the direct strike drops to a quarter of its original amplitude.
+
+Back up the bank before updating. Older banks open with immediate attack
+and exact tuning. Older firmware cannot read banks saved by 0.9.
+Hardware timing and listening tests are pending.

@@ -3,7 +3,25 @@
 #include "mine.h"
 #include "contact.h"
 enum { RATE=44100, TICKS=RATE*20, KEY_VOICES=4 };
+/* Q24 linear gain. Compute the slope once at note-on. */
+typedef struct { int gain, delta; } Ramp;
+#define FULL_GAIN (1<<24)
+static inline Ramp onset(int ms)
+{
+    int frames=(ms*441+5)/10;
+    return frames ? (Ramp){0,FULL_GAIN/frames} : (Ramp){FULL_GAIN,0};
+}
+static inline __attribute__((always_inline)) int ramp_gain(Ramp *r)
+{
+    int g=r->gain;
+    if (g<FULL_GAIN) {
+        r->gain+=r->delta;
+        if (r->gain>=FULL_GAIN) r->gain=FULL_GAIN;
+    }
+    return g>>10;
+}
 typedef struct {
+    Ramp ramp;
     float step, phase, level, decay;
 } KeyVoice;
 typedef struct {
@@ -11,6 +29,7 @@ typedef struct {
     float grit, mass, metal, a, b, low, amp, mode;
 } Impact;
 typedef struct {
+    Ramp body_ramp, surface_ramp;
     Impact impact;
     Contact contact;
     Roll roll;

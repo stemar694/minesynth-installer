@@ -68,7 +68,8 @@ static inline int hall_sample(Hall *h,int dry,int amount)
     h->prev=dry;
     int tail=h->wet;
     if (h->fade) tail+=h->old*h->fade--/128;
-    int sample=dry+(tail*amount*r->gain)/16;
+    /* Full depth leaves one quarter of the direct strike. */
+    int sample=(dry*(32-3*amount)+tail*amount*r->gain*4)/32;
     return sample>23999 ? 23999 : sample< -23999 ? -23999 : sample;
 }
 #endif

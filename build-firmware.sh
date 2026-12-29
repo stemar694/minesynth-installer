@@ -15,8 +15,8 @@ PY
 ./build-dock.sh
 sdk=$(python3 src/loader/prepare.py "$sdk")
 python3 "$sdk/tools/build.py" --board fm1 --modules "$PWD/src/MineSynth" \
-    --name MineSynth --app-name MineSynth --identity FM-1_998 --release 0.8
-file=MineSynth-0.8.fwsc
+    --name MineSynth --app-name MineSynth --identity FM-1_998 --release 0.9
+file=MineSynth-0.9.fwsc
 python3 - "$sdk/build/$file" <<'PY'
 import sys
 import fm1_install as installer
