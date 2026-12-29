@@ -14,7 +14,7 @@ static int save(const void *src,uint32_t n)
 }
 static int load(void *dst,uint32_t n)
 {
-    if (legacy && n!=(legacy==2 ? V2_SIZE : LEGACY_SIZE)) return -1;
+    if (legacy && n!=(legacy==3 ? V3_SIZE : legacy==2 ? V2_SIZE : LEGACY_SIZE)) return -1;
     assert(legacy || n==sizeof stored);
     memcpy(dst,&stored,n);
     return 0;
@@ -176,6 +176,7 @@ int main(void)
     fail_save=1;
     ui(HB_EV_BTN_DOWN|HB_BTN_SAVE,0);
     assert(editor.panel.saved==-1);
+    fail_save=0;
     memset(&editor,0,sizeof editor);
     init(&h);
     assert(engine.xp[0]==MAX_XP && editor.bank.biome==5 && editor.bank.hall==8);
@@ -205,10 +206,56 @@ int main(void)
         hb_module.draw(1);
     }
     assert(!roll_age && engine.hits==hits && engine.pos==pos);
+    legacy=3;
+    stored.format=3;
+    init(&h);
+    assert(editor.bank.format==4 && editor.panel.patch.attack==100);
+    assert(editor.panel.patch.tone.ring==4);
+    ui(HB_EV_BTN_DOWN|HB_BTN_REC,0);
+    ui(HB_EV_ENC|HB_ENC_KNOB1,-8);
+    ui(HB_EV_ENC|HB_ENC_KNOB2,8);
+    ui(HB_EV_ENC|HB_ENC_KNOB3,-8);
+    ui(HB_EV_ENC|HB_ENC_SELECT,1);
+    ui(HB_EV_ENC|HB_ENC_KNOB3,8);
+    assert(editor.panel.miner==1 && editor.bank.motion[0].range==0);
+    assert(editor.bank.motion[0].pace==8 && editor.bank.motion[1].pace==3);
+    assert(editor.bank.motion[0].force==0 && editor.bank.motion[1].force==8);
+    hb_module.draw(1);
+    ui(HB_EV_BTN_DOWN|HB_BTN_FX,0);
+    ui(HB_EV_ENC|HB_ENC_KNOB3,-8);
+    ui(HB_EV_ENC|HB_ENC_KNOB2,-8);
+    workers=2;
+    int32_t pcm[4][512]={0};
+    for (int j=0;j<4;j++) {
+        ui(HB_EV_ENC|HB_ENC_KNOB1,1);
+        sync_patch(&engine.seq,patches[active_patch]);
+        engine.seq.patch.attack=0;
+        engine.seq.patch.pattern.depth=0;
+        memset(osc,0,sizeof osc);
+        wet=0;
+        trigger(0,increments[69],100,0,1,PICKAXE);
+        int soft=osc[0].amp;
+        trigger(0,increments[69],100,0,2,PICKAXE);
+        assert(osc[0].amp==5*soft && !tex_gain);
+        assert(osc[0].step==increments[69]);
+        mix_frames(pcm[j],256,0,0,0,0,0);
+        for (int k=0;k<j;k++) assert(memcmp(pcm[j],pcm[k],sizeof pcm[j]));
+    }
+    int short_loss=osc[0].loss;
+    ui(HB_EV_ENC|HB_ENC_KNOB2,8);
+    ui(HB_EV_ENC|HB_ENC_KNOB3,8);
+    sync_patch(&engine.seq,patches[active_patch]);
+    trigger(0,increments[69],100,0,1,PICKAXE);
+    assert(osc[0].loss<short_loss && !osc[0].amp && tex_gain);
+    ui(HB_EV_BTN_DOWN|HB_BTN_SAVE,0);
+    legacy=0;
+    init(&h);
+    assert(editor.panel.patch.tone.voice==4 && editor.bank.motion[1].force==8);
+    stored.patterns[stored.slot].grit=4;
     legacy=2;
     stored.format=2;
     init(&h);
-    assert(editor.bank.format==3 && editor.bank.hall==8);
+    assert(editor.bank.format==4 && editor.bank.hall==8);
     assert(!editor.panel.patch.stone_tune && !editor.panel.patch.attack);
     speed=0;
     for (int k=53;k<=79;k++) {
@@ -234,7 +281,7 @@ int main(void)
     legacy=1;
     stored.format=1;
     init(&h);
-    assert(editor.bank.format==3 && !engine.xp[0] && editor.bank.tool[7]==SWORD);
+    assert(editor.bank.format==4 && !engine.xp[0] && editor.bank.tool[7]==SWORD);
     assert(editor.bank.patterns[0].stone[0]==31);
     hb_module.release();
     return 0;

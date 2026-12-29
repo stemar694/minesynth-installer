@@ -2,14 +2,26 @@
 
 static int valid(const Bank *b)
 {
-    if (b->format!=3 || b->stone_tune>1 || b->slot>=SLOTS || b->biome>=BIOMES || b->hall>8) return 0;
+    if (b->format!=4 || b->stone_tune>1 || b->slot>=SLOTS || b->biome>=BIOMES || b->hall>8) return 0;
     for (int i=0;i<MAX_WORKERS;i++) if (b->xp[i]>MAX_XP || b->tool[i]>=3+level(b->xp[i])) return 0;
     for (int i=0;i<SLOTS;i++) {
         const Pattern *p=&b->patterns[i];
+        if (b->tone[i].voice>4 || b->tone[i].ring>8) return 0;
         if (b->attack[i]>250 || !p->length || p->length>STEPS || p->grit>8 || p->decay>8 || p->depth>8) return 0;
         for (int j=0;j<STEPS;j++) if (p->stone[j]>=STONES) return 0;
     }
+    for (int i=0;i<MAX_WORKERS;i++) {
+        Motion m=b->motion[i];
+        if (m.range>8 || m.pace>8 || m.force>8) return 0;
+    }
     return 1;
+}
+
+static void new_controls(Bank *b)
+{
+    b->format=4;
+    for (int i=0;i<MAX_WORKERS;i++) b->motion[i]=(Motion){6,3,5};
+    for (int i=0;i<SLOTS;i++) b->tone[i]=(Tone){0,4};
 }
 
 void open_bank(Editor *ed,int loaded)
@@ -25,8 +37,10 @@ void open_bank(Editor *ed,int loaded)
         ed->bank.stone_tune=0;
         for (int i=0;i<SLOTS;i++) ed->bank.attack[i]=0;
     }
+    if (loaded && ed->bank.format==3) new_controls(&ed->bank);
     if (!loaded || !valid(&ed->bank)) {
-        ed->bank=(Bank){.format=3,.hall=2};
+        ed->bank=(Bank){.hall=2};
+        new_controls(&ed->bank);
         for (int i=0;i<SLOTS;i++) {
             Pattern *p=&ed->bank.patterns[i];
             p->length=STEPS;
@@ -35,6 +49,8 @@ void open_bank(Editor *ed,int loaded)
         }
     }
     ed->panel=(Panel){.slot=ed->bank.slot};
+    for (int i=0;i<MAX_WORKERS;i++) ed->panel.patch.motion[i]=ed->bank.motion[i];
+    ed->panel.patch.tone=ed->bank.tone[ed->bank.slot];
     ed->panel.patch.attack=ed->bank.attack[ed->bank.slot];
     ed->panel.patch.stone_tune=ed->bank.stone_tune;
     ed->panel.patch.biome=ed->bank.biome;
@@ -54,6 +70,27 @@ void edit_pattern(Editor *ed,int control,int delta)
     if (control==PLAY) {
         u->patch.enabled=!u->patch.enabled;
         u->patch.revision++;
+        return;
+    }
+    if (u->page==ROAM) {
+        if (control==CURSOR) {
+            u->miner=(u->miner+MAX_WORKERS+delta%MAX_WORKERS)%MAX_WORKERS;
+            return;
+        }
+        Motion *m=&u->patch.motion[u->miner];
+        if (control==RANGE) m->range=adjust(m->range,delta,0,8);
+        if (control==PACE) m->pace=adjust(m->pace,delta,0,8);
+        if (control==FORCE) m->force=adjust(m->force,delta,0,8);
+        ed->bank.motion[u->miner]=*m;
+        u->saved=0;
+        return;
+    }
+    if (control==VOICE || control==RING) {
+        Tone *t=&u->patch.tone;
+        if (control==VOICE) t->voice=adjust(t->voice,delta,0,4);
+        else t->ring=adjust(t->ring,delta,0,8);
+        ed->bank.tone[u->slot]=*t;
+        u->saved=0;
         return;
     }
     if (u->page==WORLD) {
@@ -77,6 +114,7 @@ void edit_pattern(Editor *ed,int control,int delta)
     if (control==SLOT) {
         u->slot=(u->slot+SLOTS+delta%SLOTS)%SLOTS;
         ed->bank.slot=u->slot;
+        u->patch.tone=ed->bank.tone[u->slot];
         u->patch.attack=ed->bank.attack[u->slot];
         *p=ed->bank.patterns[u->slot];
         u->cursor=0;

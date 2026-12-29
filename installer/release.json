@@ -1,6 +1,13 @@
 [
   {
     "product": "FM-1_998",
+    "version": "1.0",
+    "label": "Roaming workers and sound design",
+    "file": "MineSynth-1.0.fwsc",
+    "sha256": "e29c31d7f73c3c0143ed9abc5dad03198030207ba01934568b07f59b2d9a948e"
+  },
+  {
+    "product": "FM-1_998",
     "version": "0.9",
     "label": "Exact keys, stronger hall and adjustable attack",
     "file": "MineSynth-0.9.fwsc",

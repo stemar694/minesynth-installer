@@ -263,6 +263,24 @@ static void tool_head(Canvas p,int tool,int hx,int hy,int u,int v,int a,int b,in
     }
 }
 
+/* One excursion between this worker's own strikes. Fade the path at
+   the shaft and reach the original contact pose at each strike. */
+typedef struct { int x,y,step; } Walk;
+static Walk walk(const Scene *s,int i)
+{
+    Motion m=s->panel.patch.motion[i];
+    float clock=s->hits+s->phase;
+    int n=s->workers;
+    float t=((s->hits+n-1-i)%n+s->phase)/n;
+    float gate=fminf(1.f,fminf(clock*1.6f,(s->life+1-clock)*1.6f));
+    float distance=m.range*gate*4.f*t*(1.f-t);
+    float angle=t*(1.f+.375f*m.pace)*6.283185f+i*1.7f;
+    float swing=sinf(angle);
+    int foot=(int)(distance*.5f*sinf(angle*3.f));
+    return (Walk){(int)(distance*(2.5f*swing+.45f)),
+        -(int)(distance*(1.f+.8f*cosf(angle)))-abs(foot)/2,foot};
+}
+
 static void miner(Canvas p, Scene s)
 {
     p=shaft(p,s,0,55,181,31,122);
@@ -274,10 +292,13 @@ static void miner(Canvas p, Scene s)
     if (!s.hits && f<.75f) lift=1.f;
     float recoil=s.hits && f<.25f ? sinf(f*12.56637f) : 0.f;
     int x=57-(int)(lift*7+recoil*4), y=151-(int)(lift*6)+(int)(recoil*4);
-    box(p,35,163,14,19,BOOT);
-    box(p,56,163,15,19,BOOT);
-    box(p,34,176,19,6,RUST);
-    box(p,56,176,20,6,RUST);
+    Walk w=walk(&s,0);
+    x+=w.x;
+    y+=w.y+(int)(recoil*(s.panel.patch.motion[0].force-4));
+    box(p,35+w.x+w.step,163+w.y,14,19,BOOT);
+    box(p,56+w.x-w.step,163+w.y,15,19,BOOT);
+    box(p,34+w.x+w.step,176+w.y,19,6,RUST);
+    box(p,56+w.x-w.step,176+w.y,20,6,RUST);
     box(p,x-18,y-5,30,26,INK);
     box(p,x-15,y-4,24,20,BLUE);
     box(p,x-15,y-4,7,18,EDGE);
@@ -328,11 +349,16 @@ static void crew(Canvas base,Scene s)
         int y=126+(2*(i/2)-rows+1)*20;
         int x=120-83*side;
         Canvas p=shaft(base,s,i,x,y+16,16,56);
+        Walk w=walk(&s,i);
+        x+=side*w.x;
+        y+=w.y;
         int winding=s.hits<s.life && s.hits%s.workers==i;
         int struck=s.hits && (s.hits-1)%s.workers==i;
         float contact=0.f;
         if (winding && s.phase>.5f) contact=2.f*s.phase-1.f;
         if (struck && s.phase<.5f) contact=1.f-2.f*s.phase;
+        float force=s.panel.patch.motion[i].force*.125f;
+        contact*=1.f-force+force*contact;
         contact*=contact;
         int r=s.radius ? s.radius : 12;
         if (winding && s.hits+1<s.life) r=rock_radius(s.hits+1,s.life);
@@ -342,15 +368,15 @@ static void crew(Canvas base,Scene s)
         Pixel cap=contact>.45f ? SUN : GOLD;
         /* Alternating crews wear blue and copper work clothes. */
         int woman=i%2;
-        y+=(int)(contact*3.f+1.6f*sinf((s.hits+s.phase)*6.283185f+i));
+        y+=(int)(contact*(1.f+4.f*force)+1.6f*sinf((s.hits+s.phase)*6.283185f+i));
         if (woman) {
             int swing=(int)(5.f*contact);
             line(p,x-side*8,y-10,x-side*(14+swing),y-6,6,RUST);
             line(p,x-side*(14+swing),y-6,x-side*14,y+3-swing,5,0xd365);
             box(p,x-side*14-2,y-swing,4,3,GOLD);
         }
-        box(p,x-10,y+9,8,7,BOOT);
-        box(p,x+2,y+9,8,7,BOOT);
+        box(p,x-10+w.step,y+9,8,7,BOOT);
+        box(p,x+2-w.step,y+9,8,7,BOOT);
         box(p,x-9,y-2,18,14,INK);
         box(p,x-7,y,14,10,woman ? 0xe349 : BLUE);
         box(p,x-6,y+6,12,2,BOOT);
@@ -456,9 +482,33 @@ static void world(Canvas p,Panel u)
     label(p,20,165,u.desktop ? "LR BIOME   UP DOWN HALL" : "SELECT MINE  PRESETS HALL",ICE);
 }
 
+static void meter(Canvas p,int y,int value)
+{
+    for (int j=0;j<8;j++) box(p,112+12*j,y,10,9,j<value ? TEAL : WALL);
+    digit(p,value,213,y);
+}
+
+static void movement(Canvas p,Panel u)
+{
+    Motion m=u.patch.motion[u.miner];
+    box(p,8,29,224,69,INK);
+    label(p,16,34,u.desktop ? "LR WORKER" : "SELECT WORKER",SUN);
+    digit(p,u.miner+1,132,34);
+    label(p,164,34,u.desktop ? "F EIGHT" : "REC EXIT",ICE);
+    const char *names[]={"RANGE","PACE","FORCE"};
+    const char *keys[]={"UD","PM","BR"};
+    for (int i=0;i<3;i++) {
+        int y=50+16*i;
+        if (u.desktop) label(p,16,y,keys[i],GOLD);
+        else digit(p,i+1,20,y);
+        label(p,42,y,names[i],ICE);
+        meter(p,y,i==0 ? m.range : i==1 ? m.pace : m.force);
+    }
+}
+
 static void sequencer(Canvas p,Panel u)
 {
-    static const char *const names[]={"","SEQ","FX GRIT","ENV","LFO DEPTH"};
+    static const char *const names[]={"","SEQ","FX","ENV","LFO DEPTH"};
     Pattern *pat=&u.patch.pattern;
     box(p,7,30,226,155,EDGE);
     box(p,9,32,222,151,INK);
@@ -482,6 +532,16 @@ static void sequencer(Canvas p,Panel u)
         digit(p,pat->length,200,113);
         label(p,17,136,u.desktop ? "ARROWS STEP AND STONE" : "SELECT STEP   LAST KNOB",SUN);
         label(p,17,151,u.desktop ? "BRACKETS SLOT  MINUS PLUS" : "PRESETS SLOT  ALGO LENGTH",ICE);
+    } else if (u.page==FX) {
+        static const char *const voices[]={"STONE","ROUND","HOLLOW","BRASS","BUZZ"};
+        label(p,30,69,"VOICE",ICE);
+        label(p,112,69,voices[u.patch.tone.voice],SUN);
+        label(p,30,93,"RING",ICE);
+        meter(p,93,u.patch.tone.ring);
+        label(p,30,117,"GRIT",ICE);
+        meter(p,117,pat->grit);
+        for (int i=0;i<3;i++) digit(p,i+1,17,69+i*24);
+        label(p,17,141,u.desktop ? "LR VOICE  PM RING  UD GRIT" : "KNOBS IN ORDER",GOLD);
     } else if (u.page==ENV) {
         int ms=u.patch.attack;
         label(p,17,68,u.desktop ? "LEFT RIGHT" : "KNOB",ICE);
@@ -560,7 +620,8 @@ void render(Pixel *pixels,Scene s,float speed)
     }
     box(p,0,190,SIDE,21,INK);
     if (s.gear.open) equipment(p,s);
-    if (s.panel.page==WORLD) world(p,s.panel);
+    if (s.panel.page==ROAM) movement(p,s.panel);
+    else if (s.panel.page==WORLD) world(p,s.panel);
     else if (s.panel.page) sequencer(p,s.panel);
     if (s.gear.promoted && !s.gear.open && !s.panel.page && !s.roll) {
         int i=s.gear.promoted-1;

@@ -22,6 +22,7 @@ static inline __attribute__((always_inline)) int ramp_gain(Ramp *r)
 }
 typedef struct {
     Ramp ramp;
+    int shape;
     float step, phase, level, decay;
 } KeyVoice;
 typedef struct {
@@ -36,6 +37,7 @@ typedef struct {
     Sequence seq;
     uint8_t tools[MAX_WORKERS];
     volatile uint8_t xp[MAX_WORKERS];
+    int shape;
     int pos, age, direction, life, manual_age;
     KeyVoice voices[KEY_VOICES];
     unsigned next_voice;
@@ -43,6 +45,17 @@ typedef struct {
     float phase, overtone, step, body, ring, grit, decay, dust;
     float ratio, tail, rebound, scrape, low;
 } Engine;
+/* Voice zero follows material. The other choices lock the resonator. */
+static inline int resonator(const Patch *p,int stone)
+{
+    if (!p->pattern.length) return 0;
+    return p->tone.voice ? p->tone.voice-1 : (stone+stone/4)%4;
+}
+static inline int strength(const Patch *p,int worker)
+{
+    return p->pattern.length ? 2+p->motion[worker].force : 8;
+}
+float timbre(float wave,int shape);
 void reward(Engine *e,int hit,int workers);
 void set_life(Engine *e,int life);
 float key_step(int key);

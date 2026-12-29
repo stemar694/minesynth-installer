@@ -5,11 +5,11 @@ static Hall hall;
 static int wet;
 enum { WAVE=1024, AUTO=KEY_VOICES };
 /* Keep the same 128 KiB PCM budget. Allocate long tails to ringing tools. */
-static int16_t samples[65536], *texture[TOOLS], table[WAVE];
+static int16_t samples[65536], *texture[TOOLS], table[4][WAVE];
 static int lengths[TOOLS]={5120,3840,5120,8192,3840,5120,5120,8192,3840,5120,8192,3840};
 static uint32_t increments[128], base_step[STONES];
 static int damping[STONES], brightness[STONES];
-typedef struct { uint32_t phase, step; int amp, loss; Ramp ramp; } Osc;
+typedef struct { uint32_t phase, step; const int16_t *wave; int amp, loss; Ramp ramp; } Osc;
 static Osc osc[KEY_VOICES+1];
 static Ramp contact_ramp;
 static int tex_at, tex_end, tex_gain, tex_rate;
@@ -32,7 +32,8 @@ static void prepare_audio(void)
     }
     for (int i=0;i<WAVE;i++) {
         float x=(i<WAVE/2 ? i : i-WAVE)*(2.f/WAVE);
-        table[i]=(int16_t)(32767.f*4.f*x*(1.f-(x<0 ? -x : x)));
+        float y=4.f*x*(1.f-(x<0 ? -x : x));
+        for (int j=0;j<4;j++) table[j][i]=(int16_t)(28000.f*timbre(y,j));
     }
     int offset=0;
     for (int tool=0;tool<TOOLS;tool++) {
@@ -56,6 +57,10 @@ static void trigger(int index,uint32_t step,int velocity,int stone,int hit,int t
     contact_ramp=v->ramp=onset(engine.seq.patch.attack);
     v->phase=0;
     v->step=step;
+    const Patch *patch=&engine.seq.patch;
+    int power=strength(patch,(hit-1)%workers);
+    velocity=(velocity*power+4)/8;
+    v->wave=table[resonator(patch,stone)];
     v->amp=velocity*54*256;
     v->loss=damping[stone]+9*hit/engine.life;
     tex_at=0;
@@ -79,9 +84,11 @@ static void trigger(int index,uint32_t step,int velocity,int stone,int hit,int t
     if (tool==BELL) v->loss=(v->loss+3)/4;
     if (tool==SPEAR) { v->loss+=31; tex_rate+=27; }
     const Pattern *pat=&engine.seq.patch.pattern;
-    tex_gain=tex_gain*(pat->grit+2)/6;
-    if (index!=AUTO) tex_gain/=2;
+    tex_gain=tex_gain*pat->grit/(index==AUTO ? 7 : 5);
+    tex_rate=tex_rate*(11+power)/19;
+    v->amp=v->amp*(8-pat->grit)/4;
     v->loss=(v->loss*(12-pat->decay)+7)/8;
+    v->loss=1+((v->loss-1)*(1<<(8-patch->tone.ring)))/16;
 }
 
 static uint32_t rock_step(int hit,int stone,int tuning)
@@ -106,7 +113,7 @@ mix_frames(int32_t *out,unsigned n,int reverse,uint32_t swell_step,int gain,int 
             for (unsigned i=0;i<n;i++) {
                 phase+=swell_step;
                 int level=gain>>8;
-                mix[i]+=(table[phase>>22]*level)>>15;
+                mix[i]+=(table[0][phase>>22]*level)>>15;
                 if (level) mix[i]+=(texture[reverse_tool][((12000-level)*lengths[reverse_tool])>>14]*level)>>16;
                 gain+=rise;
             }
@@ -116,8 +123,8 @@ mix_frames(int32_t *out,unsigned n,int reverse,uint32_t swell_step,int gain,int 
                 phase+=step;
                 int level=amp>>8;
                 if (v->ramp.gain<FULL_GAIN) level=level*ramp_gain(&v->ramp)>>14;
-                else amp-=(amp*loss+65535)>>16;
-                mix[i]+=(table[phase>>22]*level)>>15;
+                else amp-=(((amp>>5)*loss+2047)>>11);
+                mix[i]+=(v->wave[phase>>22]*level)>>15;
             }
             v->amp=amp;
         }

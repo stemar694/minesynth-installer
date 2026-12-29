@@ -9,6 +9,16 @@ static float wave(float *phase,float step)
     return 4.f*x*(1.f-(x<0 ? -x : x));
 }
 
+/* Odd and even harmonics of the parabolic fundamental. */
+float timbre(float x,int shape)
+{
+    float square=x*x;
+    if (shape==1) return x*(2.5f-2.f*square);
+    if (shape==2) return .6f*x+.75f*(square-.533333f);
+    if (shape==3) return x*(4.f-4.f*square*(2.f-square));
+    return x;
+}
+
 static float tone(const Material *m,float hit,int pitch)
 {
     return m->base*(1.f+.014f*hit*hit)*pitch*(.02f/RATE);
@@ -51,7 +61,7 @@ float key_step(int key)
 static void strike(Engine *e,int preset,int final,float gain,int tool)
 {
     const Material *m=&rock[preset];
-    if (e->seq.patch.pattern.length) gain*=(e->seq.patch.pattern.grit+2)*(1.f/6.f);
+    if (e->seq.patch.pattern.length) gain*=e->seq.patch.pattern.grit*.25f;
     e->surface_ramp=onset(e->seq.patch.attack);
     start_contact(&e->contact,tool,e->noise);
     unsigned seed=e->noise>>16;
@@ -109,7 +119,8 @@ void pick(Engine *e,int key,int velocity,int preset,int speed,int workers)
     const Material *m=&rock[preset];
     KeyVoice *v=&e->voices[e->next_voice++%KEY_VOICES];
     float gain=velocity*accent(&e->seq)*(1.f/(64*127));
-    *v=(KeyVoice){.ramp=onset(e->seq.patch.attack),
+    gain*=strength(&e->seq.patch,(hit-1)%workers)*.125f;
+    *v=(KeyVoice){.shape=resonator(&e->seq.patch,preset),.ramp=onset(e->seq.patch.attack),
         .step=key_step(e->seq.patch.stone_tune ? stone_key(key,preset) : key),.level=gain,
         .decay=m->decay-.00014f*hit/life};
     int tool=e->tools[(hit-1)%workers];
@@ -118,6 +129,10 @@ void pick(Engine *e,int key,int velocity,int preset,int speed,int workers)
     if (tool==SWORD) v->decay=(v->decay+1.f)*.5f;
     if (e->seq.patch.pattern.length)
         v->decay=1.f-(1.f-v->decay)*(12-e->seq.patch.pattern.decay)*.125f;
+    if (e->seq.patch.pattern.length) {
+        v->decay=1.f-(1.f-v->decay)*(1u<<(8-e->seq.patch.tone.ring))/16.f;
+        v->level*=(8-e->seq.patch.pattern.grit)*.25f;
+    }
     strike(e,preset,hit==life,gain,tool);
 }
 
@@ -172,12 +187,14 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
         float wind=(int)(e->noise>>16)*(1.f/32768.f)-1.f;
         float y=.43f*wave(&e->phase,step)+.19f*wave(&e->overtone,step*m->ratio)
                 +wind*t*(after==life ? .31f : m->noise*.55f);
-        return (int16_t)(y*t*t*24000.f);
+        return (int16_t)(y*t*t*21000.f*strength(&e->seq.patch,(after-1)%workers)*.125f);
     }
     if (impact) {
         reward(e,hit,workers);
         int tool=e->tools[(hit-1)%workers];
         float level=accent(&e->seq)*(1.f/64.f);
+        level*=strength(&e->seq.patch,(hit-1)%workers)*.125f;
+        e->shape=resonator(&e->seq.patch,preset);
         strike(e,preset,hit==life,level,tool);
         e->phase=e->overtone=0.f;
         e->step=tone(m,hit*(10.f/life),pitch);
@@ -192,12 +209,16 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
         if (tool==SWORD) { e->ring*=1.7f; e->decay=(1.f+e->decay)*.5f; }
         if (e->seq.patch.pattern.length)
             e->decay=1.f-(1.f-e->decay)*(12-e->seq.patch.pattern.decay)*.125f;
+        if (e->seq.patch.pattern.length) {
+            level*=(8-e->seq.patch.pattern.grit)*.25f;
+            e->decay=1.f-(1.f-e->decay)*(1u<<(8-e->seq.patch.tone.ring))/16.f;
+        }
         e->ring*=level;
         e->body*=level;
         e->grit*=level;
         e->tail=m->tail;
         e->dust=hit==life ? .99979f : preset==4 ? .99925f : .995f;
-        e->rebound=m->rebound;
+        e->rebound=m->rebound*level;
         e->age=0;
         e->scrape=0.f;
     }
@@ -207,7 +228,7 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
     e->noise=e->noise*1664525u+1013904223u;
     float n=(int)(e->noise>>16)*(1.f/32768.f)-1.f;
     e->low+=.36f*(n-e->low);
-    float y=e->body*wave(&e->phase,e->step*(1.f+e->grit))
+    float y=e->body*timbre(wave(&e->phase,e->step*(1.f+e->grit)),e->shape)
            +e->ring*wave(&e->overtone,e->step*e->ratio)
            +e->grit*n+e->scrape*e->low;
     if (e->body_ramp.gain<FULL_GAIN) y*=ramp_gain(&e->body_ramp)/16384.f;
@@ -215,7 +236,7 @@ static int16_t automatic(Engine *e,int speed,int pitch,int workers,int preset)
     e->ring*=e->tail;
     e->grit*=e->dust;
     e->scrape*=.998f;
-    return (int16_t)(y*24000.f);
+    return (int16_t)(y>1.f ? 24000 : y< -1.f ? -24000 : y*24000.f);
 }
 
 int16_t next_sample(Engine *e,int speed,int pitch,int workers,int preset)
@@ -229,7 +250,7 @@ int16_t next_sample(Engine *e,int speed,int pitch,int workers,int preset)
         float level=v->level;
         if (v->ramp.gain<FULL_GAIN) level*=ramp_gain(&v->ramp)/16384.f;
         else v->level*=v->decay;
-        mixed+=(int)(level*wave(&v->phase,v->step)*9400.f);
+        mixed+=(int)(level*timbre(wave(&v->phase,v->step),v->shape)*9400.f);
     }
     mixed+=(int)(surface(e)*12500.f*(ramp_gain(&e->surface_ramp)/16384.f))+roll_frame(&e->roll);
     return (int16_t)(mixed>24000 ? 24000 : mixed< -24000 ? -24000 : mixed);

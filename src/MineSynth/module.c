@@ -43,6 +43,8 @@ static int init(const hb_host_t *h)
     host=h;
     int loaded=h->bank_load && !h->bank_load(&editor.bank,sizeof editor.bank);
     if (!loaded && h->bank_load)
+        loaded=!h->bank_load(&editor.bank,V3_SIZE) && editor.bank.format==3;
+    if (!loaded && h->bank_load)
         loaded=!h->bank_load(&editor.bank,V2_SIZE) && editor.bank.format==2;
     if (!loaded && h->bank_load)
         loaded=!h->bank_load(&editor.bank,LEGACY_SIZE) && editor.bank.format==1;
@@ -115,7 +117,8 @@ static void audio(int32_t *out,uint32_t frames)
                 engine.pos-=delta*((int)n+start);
                 n=-start;
             } else if (start>=0) {
-                rise=(12000*256)/length;
+                int force=engine.seq.patch.motion[(hit-1)%count].force;
+                rise=((2400+1200*force)*256)/length;
                 gain=start*rise;
                 step=(rock_step(hit,sequence_stone(&engine.seq,stone,1),p)/256)*(120+136*start/length);
             }
@@ -146,7 +149,7 @@ static void ui(uint32_t ev,int32_t delta)
     Panel *u=&editor.panel;
     if (HB_EV_KIND(ev)==HB_EV_BTN_DOWN) {
         unsigned id=HB_EV_ID(ev);
-        int page=id==HB_BTN_GLO ? WORLD : id==HB_BTN_SEQ ? SEQ : id==HB_BTN_FX ? FX :
+        int page=id==HB_BTN_REC ? ROAM : id==HB_BTN_GLO ? WORLD : id==HB_BTN_SEQ ? SEQ : id==HB_BTN_FX ? FX :
                  id==HB_BTN_ENV ? ENV : id==HB_BTN_LFO ? LFO : 0;
         if (page) { gear.open=0; u->page=u->page==page ? 0 : page; }
         if (id==HB_BTN_EDIT) { gear.open=!gear.open; u->page=0; }
@@ -171,7 +174,17 @@ static void ui(uint32_t ev,int32_t delta)
             publish_patch();
             return;
         }
-        int control=u->page==ENV && id==HB_ENC_KNOB1 ? ATTACK :
+        if (u->page==ROAM) {
+            int ctl=id==HB_ENC_SELECT ? CURSOR : id==HB_ENC_KNOB1 ? RANGE :
+                id==HB_ENC_KNOB2 ? PACE : id==HB_ENC_KNOB3 ? FORCE : -1;
+            if (ctl>=0) edit_pattern(&editor,ctl,delta);
+            publish_patch();
+            return;
+        }
+        int control=u->page==FX && id==HB_ENC_KNOB1 ? VOICE :
+            u->page==FX && id==HB_ENC_KNOB2 ? RING :
+            u->page==FX && id==HB_ENC_KNOB3 ? VALUE :
+            u->page==ENV && id==HB_ENC_KNOB1 ? ATTACK :
             u->page==ENV && id==HB_ENC_KNOB2 ? TUNING :
             id==HB_ENC_PRESETS ? SLOT :
             id==HB_ENC_SELECT ? (u->page==SEQ ? CURSOR : VALUE) :

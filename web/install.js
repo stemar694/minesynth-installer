@@ -142,13 +142,14 @@ async function selectRelease() {
   const index=Number(el("release").value || 0);
   target=releases[index];
   el("hash").textContent=target.sha256;
-  el("keys").hidden=!["0.3","0.4","0.5","0.6","0.7","0.8","0.9"].includes(target.version);
-  el("loaderNote").hidden=!["0.4","0.5","0.6","0.7","0.8","0.9"].includes(target.version);
-  el("gear").hidden=!["0.5","0.6","0.7","0.8","0.9"].includes(target.version);
-  el("roll").hidden=!["0.6","0.7","0.8","0.9"].includes(target.version);
-  el("levels").hidden=!["0.7","0.8","0.9"].includes(target.version);
-  el("halls").hidden=!["0.8","0.9"].includes(target.version);
-  el("env09").hidden=target.version!=="0.9";
+  el("keys").hidden=!["0.3","0.4","0.5","0.6","0.7","0.8","0.9","1.0"].includes(target.version);
+  el("loaderNote").hidden=!["0.4","0.5","0.6","0.7","0.8","0.9","1.0"].includes(target.version);
+  el("gear").hidden=!["0.5","0.6","0.7","0.8","0.9","1.0"].includes(target.version);
+  el("roll").hidden=!["0.6","0.7","0.8","0.9","1.0"].includes(target.version);
+  el("levels").hidden=!["0.7","0.8","0.9","1.0"].includes(target.version);
+  el("halls").hidden=!["0.8","0.9","1.0"].includes(target.version);
+  el("env09").hidden=!["0.9","1.0"].includes(target.version);
+  el("roam10").hidden=target.version!=="1.0";
   el("knobs").hidden=target.version==="0.1";
   try {
     if (!native && (!window.isSecureContext || !navigator.requestMIDIAccess))
